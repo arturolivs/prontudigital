@@ -62,7 +62,8 @@ class LancamentoFinanceiroServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new LancamentoFinanceiroServiceImpl(
-                repository, usuarioService, usuarioContexto, RELOGIO);
+                repository, usuarioService, usuarioContexto, RELOGIO,
+                new LancamentoFinanceiroMapper(usuarioService));
 
         when(usuarioContexto.getUsuarioAtual()).thenReturn(usuario(ADMIN_UUID, "Admin", "ADMIN", true));
         when(usuarioService.buscarPorUuid(ADMIN_UUID))

@@ -18,10 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -40,6 +37,7 @@ public class LancamentoFinanceiroServiceImpl implements LancamentoFinanceiroServ
     private final UsuarioService usuarioService;
     private final UsuarioContexto usuarioContexto;
     private final Clock clock;
+    private final LancamentoFinanceiroMapper mapper;
 
     @Override
     @Transactional
@@ -52,7 +50,7 @@ public class LancamentoFinanceiroServiceImpl implements LancamentoFinanceiroServ
                 .build();
         aplicar(lancamento, request);
 
-        return toResponse(repository.save(lancamento));
+        return mapper.toResponse(repository.save(lancamento));
     }
 
     @Override
@@ -72,7 +70,7 @@ public class LancamentoFinanceiroServiceImpl implements LancamentoFinanceiroServ
         lancamento.setAtualizadoPor(autor.uuid());
         lancamento.setAtualizadoEm(LocalDateTime.now(clock));
 
-        return toResponse(repository.save(lancamento));
+        return mapper.toResponse(repository.save(lancamento));
     }
 
     @Override
@@ -88,7 +86,7 @@ public class LancamentoFinanceiroServiceImpl implements LancamentoFinanceiroServ
     @Override
     @Transactional(readOnly = true)
     public LancamentoFinanceiroResponseDTO buscar(UUID uuid) {
-        return toResponse(buscarEntidade(uuid));
+        return mapper.toResponse(buscarEntidade(uuid));
     }
 
     // ── regras ───────────────────────────────────────────────────
@@ -136,49 +134,5 @@ public class LancamentoFinanceiroServiceImpl implements LancamentoFinanceiroServ
         lancamento.setDataLancamento(request.dataLancamento());
         lancamento.setFormaPagamento(request.formaPagamento());
         lancamento.setProfissionalUuid(request.profissionalUuid());
-    }
-
-    // ── mapeamento ───────────────────────────────────────────────
-
-    private LancamentoFinanceiroResponseDTO toResponse(LancamentoFinanceiro l) {
-        Map<UUID, Optional<String>> nomes = new HashMap<>();
-
-        return LancamentoFinanceiroResponseDTO.builder()
-                .uuid(l.getUuid())
-                .tipo(l.getTipo())
-                .categoria(l.getCategoria())
-                .descricao(l.getDescricao())
-                .valor(l.getValor())
-                .dataLancamento(l.getDataLancamento())
-                .formaPagamento(l.getFormaPagamento())
-                .profissionalUuid(l.getProfissionalUuid())
-                .nomeProfissional(nome(l.getProfissionalUuid(), nomes))
-                .criadoPor(l.getCriadoPor())
-                .nomeCriadoPor(nome(l.getCriadoPor(), nomes))
-                .criadoEm(l.getCriadoEm())
-                .atualizadoPor(l.getAtualizadoPor())
-                .nomeAtualizadoPor(nome(l.getAtualizadoPor(), nomes))
-                .atualizadoEm(l.getAtualizadoEm())
-                .build();
-    }
-
-    /**
-     * Nome do usuario, ou "Indisponivel" se ele foi removido: o lancamento
-     * guarda so o uuid, e o historico financeiro sobrevive ao usuario.
-     */
-    private String nome(UUID uuid, Map<UUID, Optional<String>> cache) {
-        if (uuid == null) {
-            return null;
-        }
-        return cache.computeIfAbsent(uuid, this::buscarNome)
-                .orElseGet(() -> Mensagens.get("financeiro.usuario-indisponivel"));
-    }
-
-    private Optional<String> buscarNome(UUID uuid) {
-        try {
-            return Optional.ofNullable(usuarioService.buscarPorUuid(uuid).nomeCompleto());
-        } catch (UsuarioNaoEncontradoException e) {
-            return Optional.empty();
-        }
     }
 }

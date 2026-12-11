@@ -6,7 +6,10 @@ import com.prontudigital.backend.financeiro.dto.LancamentoFinanceiroResponseDTO;
 import com.prontudigital.backend.financeiro.enums.CategoriaLancamento;
 import com.prontudigital.backend.financeiro.enums.FormaPagamento;
 import com.prontudigital.backend.financeiro.enums.TipoLancamento;
+import com.prontudigital.backend.financeiro.servicos.ConsultaFinanceiraService;
 import com.prontudigital.backend.financeiro.servicos.LancamentoFinanceiroService;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +27,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -34,13 +39,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * RN07/RN09: so o ADMIN cadastra, edita e exclui lancamentos; profissional e
- * paciente sao barrados antes de chegar ao servico.
+ * RN07-RN09: so o ADMIN cadastra, edita, exclui, lista tudo e resume; o
+ * profissional so consulta os proprios; o paciente nao entra em nenhuma rota.
+ * Os barrados nunca chegam aos servicos.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DisplayName("FinanceiroController - seguranca do cadastro (RN07/RN09)")
+@DisplayName("FinanceiroController - seguranca (RN07-RN09)")
 class FinanceiroControllerSegurancaTest {
 
     private static final UUID LANCAMENTO_UUID = UUID.randomUUID();
@@ -49,6 +55,11 @@ class FinanceiroControllerSegurancaTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private LancamentoFinanceiroService lancamentoService;
+    @MockitoBean private ConsultaFinanceiraService consultaService;
+
+    private static final MultiValueMap<String, String> PERIODO = new LinkedMultiValueMap<>(Map.of(
+            "inicio", List.of("2026-12-01"),
+            "fim", List.of("2026-12-31")));
 
     private static final LancamentoFinanceiroRequestDTO PEDIDO = LancamentoFinanceiroRequestDTO.builder()
             .tipo(TipoLancamento.SAIDA)
@@ -63,15 +74,21 @@ class FinanceiroControllerSegurancaTest {
         return objectMapper.writeValueAsString(corpo);
     }
 
-    private MockHttpServletRequestBuilder[] todasAsRotas() throws Exception {
+    private MockHttpServletRequestBuilder[] rotasDoAdmin() throws Exception {
         return new MockHttpServletRequestBuilder[] {
                 post("/api/financeiro/lancamentos")
                         .contentType(MediaType.APPLICATION_JSON).content(json(PEDIDO)),
                 get("/api/financeiro/lancamentos/{uuid}", LANCAMENTO_UUID),
                 put("/api/financeiro/lancamentos/{uuid}", LANCAMENTO_UUID)
                         .contentType(MediaType.APPLICATION_JSON).content(json(PEDIDO)),
-                delete("/api/financeiro/lancamentos/{uuid}", LANCAMENTO_UUID)
+                delete("/api/financeiro/lancamentos/{uuid}", LANCAMENTO_UUID),
+                get("/api/financeiro/lancamentos").params(PERIODO),
+                get("/api/financeiro/resumo").params(PERIODO)
         };
+    }
+
+    private static MockHttpServletRequestBuilder meusLancamentos() {
+        return get("/api/financeiro/meus-lancamentos").params(PERIODO);
     }
 
     @Test
@@ -80,21 +97,60 @@ class FinanceiroControllerSegurancaTest {
     void negaAnonimo() throws Exception {
         // 403, nao 401: a SecurityConfig nao declara authenticationEntryPoint,
         // entao vale o Http403ForbiddenEntryPoint padrao, como no resto da API.
-        for (MockHttpServletRequestBuilder rota : todasAsRotas()) {
+        for (MockHttpServletRequestBuilder rota : rotasDoAdmin()) {
             mockMvc.perform(rota).andExpect(status().isForbidden());
         }
-        verifyNoInteractions(lancamentoService);
+        mockMvc.perform(meusLancamentos()).andExpect(status().isForbidden());
+        verifyNoInteractions(lancamentoService, consultaService);
     }
 
-    @ParameterizedTest(name = "nega {0} em todas as rotas")
+    @ParameterizedTest(name = "nega {0} nas rotas do ADMIN")
     @ValueSource(strings = {"PROFISSIONAL", "PACIENTE"})
-    @DisplayName("nega perfis que nao sao ADMIN")
+    @DisplayName("RN07/RN08: nega perfis que nao sao ADMIN nas rotas do ADMIN")
     void negaNaoAdmin(String perfil) throws Exception {
-        for (MockHttpServletRequestBuilder rota : todasAsRotas()) {
+        for (MockHttpServletRequestBuilder rota : rotasDoAdmin()) {
             mockMvc.perform(rota.with(user("usuario").roles(perfil)))
                     .andExpect(status().isForbidden());
         }
-        verifyNoInteractions(lancamentoService);
+        verifyNoInteractions(lancamentoService, consultaService);
+    }
+
+    @ParameterizedTest(name = "nega {0} em /meus-lancamentos")
+    @ValueSource(strings = {"PACIENTE", "ADMIN"})
+    @DisplayName("RN09: /meus-lancamentos e so do PROFISSIONAL")
+    void meusLancamentosSoProfissional(String perfil) throws Exception {
+        mockMvc.perform(meusLancamentos().with(user("usuario").roles(perfil)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(consultaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "PROFISSIONAL")
+    @DisplayName("permite PROFISSIONAL consultar os proprios lancamentos")
+    void permiteProfissionalMeusLancamentos() throws Exception {
+        mockMvc.perform(meusLancamentos()).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("permite ADMIN listar e resumir")
+    void permiteAdminConsultar() throws Exception {
+        mockMvc.perform(get("/api/financeiro/lancamentos").params(PERIODO)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/financeiro/resumo").params(PERIODO)).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("periodo ausente e 400; periodo invertido e vinculo invalido sao 422")
+    void validaFiltros() throws Exception {
+        mockMvc.perform(get("/api/financeiro/lancamentos"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/financeiro/lancamentos")
+                        .param("inicio", "2026-12-31").param("fim", "2026-12-01"))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(get("/api/financeiro/lancamentos").params(PERIODO).param("vinculo", "fulano"))
+                .andExpect(status().isUnprocessableEntity());
+        verifyNoInteractions(consultaService);
     }
 
     @Test
