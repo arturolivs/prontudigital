@@ -132,6 +132,22 @@ Regras no serviço:
 - Deploy: a migração V27 é só aditiva (tabela nova), sem risco para os dados existentes. Ainda assim, rodar o `backup.sh` antes.
 - Validar em produção com um lançamento de teste de cada forma de pagamento e excluí-lo em seguida (o que também testa a exclusão lógica).
 
+### Situação em 11/12/2026
+
+Fases 0 a 7 concluídas no branch `modulo-financeiro`.
+
+- **Requisitos:** RF23–RF28 e RN05–RN10 marcados como ✅ em `doc/Requisitos.md`; README com a seção da API, a V27 e as funcionalidades.
+- **Testes:** suíte do backend com 444 testes, todos passando em H2.
+- **PostgreSQL:** a migração e as consultas foram validadas num PostgreSQL 16 (mesma imagem da produção). O Flyway aplicou V1–V27 do zero, o Hibernate validou o schema (`ddl-auto=validate`) e os testes de repositório e de consulta do módulo passaram contra esse banco. Os `CHECK` e os índices parciais foram conferidos no catálogo.
+- **Cobertura JaCoCo:** o pacote `financeiro` tem 98% das linhas e 86% dos ramos cobertos; o projeto inteiro, 76% e 65%.
+- **Frontend:** `tsc`, `eslint` e `next build` sem erros. As telas não foram exercitadas num navegador contra a API.
+
+Pendente, no deploy:
+
+1. Rodar o `backup.sh` e então subir a nova versão. A V27 é aplicada sozinha na partida.
+2. Testar as telas no navegador: cadastro, filtros, resumo, aba "Meu financeiro" e os dois downloads.
+3. Os lançamentos de teste do item acima ficam na tabela como excluídos (RN10 não apaga de fato). Lançá-los com uma descrição reconhecível, por exemplo "TESTE DEPLOY", para que uma futura auditoria os identifique.
+
 ---
 
 ## Riscos e cuidados
