@@ -139,6 +139,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             com.prontudigital.backend.prontuario.excecoes.PrescricaoNaoEncontradaException.class,
             com.prontudigital.backend.prontuario.excecoes.AnexoNaoEncontradoException.class,
             com.prontudigital.backend.prontuario.excecoes.AtestadoNaoEncontradoException.class,
+            com.prontudigital.backend.financeiro.excecoes.LancamentoNaoEncontradoException.class,
             PerfilNaoEncontradoException.class
     })
     public ResponseEntity<ErroRespostaDTO> handleNaoEncontrado(
@@ -177,6 +178,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             com.prontudigital.backend.autenticacao.excecoes.CodigoRecuperacaoInvalidoException.class,
             com.prontudigital.backend.prontuario.excecoes.AnexoInvalidoException.class,
             com.prontudigital.backend.prontuario.excecoes.AtestadoInvalidoException.class,
+            com.prontudigital.backend.financeiro.excecoes.LancamentoInvalidoException.class,
             com.prontudigital.backend.configuracao.excecoes.LogoInvalidaException.class,
             com.prontudigital.backend.autenticacao.excecoes.AvatarInvalidoException.class
     })

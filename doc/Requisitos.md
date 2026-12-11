@@ -45,6 +45,22 @@ O sistema gerencia as operações de uma **clínica de enfermagem especializada 
 ### **2.6 Módulo de Configuração da Clínica**
 - **RF22:** ✅ Configuração da identidade da clínica pelo ADMIN (nome, CNPJ, endereço, contato, logo e rodapé dos documentos), aplicada ao cabeçalho dos atestados e relatórios em PDF e à tela de login. Editável em `/dashboard/configuracoes`, sem recompilação.
 
+### **2.7 Módulo Financeiro (Gestão Financeira)**
+Livro-caixa da clínica: cada movimentação é um **lançamento** de entrada ou saída, atribuído a um profissional ou à clínica como um todo.
+
+- **RF23:** ❌ Cadastro de lançamento financeiro pelo ADMIN, com os campos:
+  - **Tipo:** Entrada ou Saída.
+  - **Descrição:** texto livre, obrigatório (ex.: "Curativo – paciente X", "Aluguel dezembro", "DAS/Simples").
+  - **Valor:** monetário, maior que zero.
+  - **Data do lançamento:** data em que o dinheiro entrou ou saiu.
+  - **Forma de pagamento:** Dinheiro, PIX, Cartão de crédito ou Cartão de débito.
+  - **Vínculo:** um **profissional** específico ou **Clínica (geral)**, este último para despesas e receitas que não pertencem a ninguém (aluguel, impostos, contas de consumo).
+- **RF24:** ❌ Edição e exclusão de lançamentos pelo ADMIN. Ficam registrados quem criou, quem alterou por último e quando (ver RN10).
+- **RF25:** ❌ Gestão financeira completa para o ADMIN em `/dashboard/financeiro`: lista de **todos** os lançamentos, gerais e de todos os profissionais, com filtros por período, tipo, forma de pagamento e vínculo (um profissional, "Clínica (geral)" ou todos). Exibe os totais do filtro: entradas, saídas e saldo.
+- **RF26:** ❌ Resumo financeiro do ADMIN no período: saldo consolidado da clínica, totais por forma de pagamento e totais por profissional, com uma linha separada para os lançamentos gerais da clínica.
+- **RF27:** ❌ Financeiro do profissional no **próprio perfil**: o profissional vê **somente** os lançamentos vinculados a ele, com os mesmos filtros (período, tipo, forma de pagamento) e totais (entradas, saídas, saldo). Somente leitura.
+- **RF28:** ❌ Exportação da listagem financeira em PDF/Excel, reaproveitando a infraestrutura do RF21. O ADMIN exporta qualquer recorte; o profissional exporta apenas o próprio.
+
 ---
 
 ---
@@ -74,6 +90,12 @@ O sistema gerencia as operações de uma **clínica de enfermagem especializada 
 - **RN02:** ✅ Consultas só podem ser canceladas com até 24h de antecedência (Administrador ignora a regra).
 - **RN03:** ✅ Profissionais só podem visualizar prontuários de seus próprios pacientes.
 - **RN04:** ⚪ Não se aplica — o perfil Recepcionista não existe no produto atual.
+- **RN05:** ❌ Todo lançamento financeiro tem exatamente um vínculo: um profissional **ou** a clínica (geral), nunca os dois nem nenhum. O profissional vinculado precisa ter perfil Profissional.
+- **RN06:** ❌ O valor é sempre positivo; o tipo (Entrada/Saída) define se ele soma ou subtrai do saldo.
+- **RN07:** ❌ Somente o ADMIN cria, edita e exclui lançamentos. O profissional só consulta.
+- **RN08:** ❌ O profissional vê apenas os lançamentos vinculados a ele. Lançamentos gerais da clínica e os de outros profissionais são visíveis só ao ADMIN. A restrição é aplicada no backend, como na RN03, e não apenas escondida na tela.
+- **RN09:** ❌ O paciente não tem nenhum acesso ao módulo financeiro.
+- **RN10:** ❌ A exclusão de lançamento é lógica: o registro sai das listagens e dos totais, mas continua no banco com autor e data da exclusão, para que o histórico financeiro possa ser auditado.
 
 ---
 
@@ -105,12 +127,13 @@ só se justifica com volume de clientes; até lá, cliente novo é instalação 
 
 | Categoria | ✅ | 🟡 | ❌ | ⚪ |
 |---|---|---|---|---|
-| Requisitos Funcionais (22) | 22 | 0 | 0 | 0 |
+| Requisitos Funcionais (28) | 22 | 0 | 6 | 0 |
 | Requisitos Não Funcionais (9) | 3 | 3 | 1 | 2 |
-| Regras de Negócio (4) | 2 | 0 | 1 | 1 |
+| Regras de Negócio (10) | 2 | 0 | 7 | 1 |
 
-**Todos os requisitos funcionais estão implementados.** As pendências restantes
-são não funcionais e concentram-se em três frentes:
+Os requisitos funcionais RF01–RF22 estão implementados. O **módulo financeiro**
+(RF23–RF28, RN05–RN10) foi especificado e ainda não foi implementado. Fora ele,
+as pendências são não funcionais e concentram-se em três frentes:
 
 1. **RNF01 / RNF03 — LGPD.** Cifra em repouso e trilha de acesso ao prontuário
    são o que falta para uma postura defensável com dado sensível.
