@@ -467,3 +467,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Financeiro do profissional, dentro do perfil (RF27) ── */
+
+.fin-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.fin-secao-aviso {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--color-bg-tint);
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
