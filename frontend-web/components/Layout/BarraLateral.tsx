@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Menu,
+  Wallet,
 } from 'lucide-react'
 import './Layout.css'
 
@@ -66,6 +67,13 @@ const BarraLateral = ({
       rotulo: 'Procedimentos',
       caminho: '/dashboard/procedimentos',
       icone: Stethoscope,
+      perfis: ['ROLE_ADMIN'],
+    },
+    {
+      // Livro-caixa da clínica (RF23–RF26). Só o ADMIN lança e vê tudo (RN07).
+      rotulo: 'Financeiro',
+      caminho: '/dashboard/financeiro',
+      icone: Wallet,
       perfis: ['ROLE_ADMIN'],
     },
     {
