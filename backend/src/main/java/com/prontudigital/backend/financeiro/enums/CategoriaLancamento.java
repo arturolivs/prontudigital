@@ -6,13 +6,24 @@ package com.prontudigital.backend.financeiro.enums;
  */
 public enum CategoriaLancamento {
 
-    ALUGUEL,
+    ALUGUEL("Aluguel"),
 
-    IMPOSTOS,
+    IMPOSTOS("Impostos"),
 
-    MATERIAL,
+    MATERIAL("Material"),
 
-    ATENDIMENTO,
+    ATENDIMENTO("Atendimento"),
 
-    OUTROS
+    OUTROS("Outros");
+
+    private final String rotulo;
+
+    CategoriaLancamento(String rotulo) {
+        this.rotulo = rotulo;
+    }
+
+    /** Nome para documentos (PDF/Excel). O JSON continua usando name(). */
+    public String rotulo() {
+        return rotulo;
+    }
 }

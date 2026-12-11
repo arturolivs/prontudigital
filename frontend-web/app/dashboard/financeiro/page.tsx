@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Wallet } from 'lucide-react'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
+import BotoesExportacao from '@/components/Financeiro/BotoesExportacao'
 import CartoesTotais from '@/components/Financeiro/CartoesTotais'
 import FiltrosFinanceiro, {
   OpcaoProfissional,
@@ -199,6 +200,11 @@ export default function FinanceiroPage() {
       <section className="fin-painel">
         <div className="fin-painel-cabecalho">
           <h2 className="fin-painel-titulo">Lançamentos</h2>
+          {/* Exporta o recorte aplicado — o que está na tela —, não o rascunho. */}
+          <BotoesExportacao
+            onExportar={formato => financeiroAPI.exportar(filtros, formato)}
+            desabilitado={carregando || !listagem?.totalElements}
+          />
         </div>
         {listagem ? (
           <>

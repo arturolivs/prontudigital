@@ -3,7 +3,9 @@ package com.prontudigital.backend.financeiro.servicos.impl;
 import com.prontudigital.backend.autenticacao.dto.UsuarioDTO;
 import com.prontudigital.backend.autenticacao.seguranca.UsuarioContexto;
 import com.prontudigital.backend.compartilhado.mensagens.Mensagens;
+import com.prontudigital.backend.financeiro.dto.ExtratoFinanceiro;
 import com.prontudigital.backend.financeiro.dto.FiltroLancamentos;
+import com.prontudigital.backend.financeiro.excecoes.LancamentoInvalidoException;
 import com.prontudigital.backend.financeiro.dto.LancamentoFinanceiroResponseDTO;
 import com.prontudigital.backend.financeiro.dto.ListagemFinanceiraDTO;
 import com.prontudigital.backend.financeiro.dto.ResumoFinanceiroDTO;
@@ -53,6 +55,13 @@ public class ConsultaFinanceiraServiceImpl implements ConsultaFinanceiraService 
     /** Teto de itens por pagina: a lista e de tela, nao de exportacao (RF28). */
     static final int TAMANHO_MAXIMO_PAGINA = 100;
 
+    /**
+     * Teto de linhas num arquivo exportado. Um ano de livro-caixa de uma
+     * clinica cabe com folga; acima disso o PDF fica inutil e pesado em
+     * memoria, e o certo e estreitar o periodo.
+     */
+    static final int LIMITE_EXPORTACAO = 5_000;
+
     private final LancamentoFinanceiroRepository repository;
     private final UsuarioContexto usuarioContexto;
     private final LancamentoFinanceiroMapper mapper;
@@ -80,6 +89,27 @@ public class ConsultaFinanceiraServiceImpl implements ConsultaFinanceiraService 
         FiltroLancamentos filtro = FiltroLancamentos.doProfissional(
                 inicio, fim, tipo, categoria, formaPagamento, usuario.uuid());
         return listar(filtro, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ExtratoFinanceiro extrato(FiltroLancamentos filtro) {
+        Page<LancamentoFinanceiro> todos = repository.buscar(
+                filtro.inicio(), filtro.fim(), filtro.tipo(), filtro.categoria(),
+                filtro.formaPagamento(), filtro.somenteClinica(), filtro.profissionalUuid(),
+                PageRequest.of(0, LIMITE_EXPORTACAO));
+
+        if (todos.getTotalElements() > LIMITE_EXPORTACAO) {
+            throw new LancamentoInvalidoException(Mensagens.get(
+                    "financeiro.exportacao.limite", LIMITE_EXPORTACAO, todos.getTotalElements()));
+        }
+
+        LancamentoFinanceiroMapper.Nomes nomes = mapper.novosNomes();
+        List<LancamentoFinanceiroResponseDTO> linhas = todos.getContent().stream()
+                .map(l -> mapper.toResponse(l, nomes))
+                .toList();
+
+        return new ExtratoFinanceiro(filtro, linhas, totais(filtro));
     }
 
     @Override

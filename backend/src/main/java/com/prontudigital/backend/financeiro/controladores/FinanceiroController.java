@@ -1,5 +1,7 @@
 package com.prontudigital.backend.financeiro.controladores;
 
+import com.prontudigital.backend.compartilhado.documento.ArquivoGerado;
+import com.prontudigital.backend.compartilhado.documento.FormatoExportacao;
 import com.prontudigital.backend.financeiro.dto.FiltroLancamentos;
 import com.prontudigital.backend.financeiro.dto.LancamentoFinanceiroRequestDTO;
 import com.prontudigital.backend.financeiro.dto.LancamentoFinanceiroResponseDTO;
@@ -9,6 +11,7 @@ import com.prontudigital.backend.financeiro.enums.CategoriaLancamento;
 import com.prontudigital.backend.financeiro.enums.FormaPagamento;
 import com.prontudigital.backend.financeiro.enums.TipoLancamento;
 import com.prontudigital.backend.financeiro.servicos.ConsultaFinanceiraService;
+import com.prontudigital.backend.financeiro.servicos.ExportacaoFinanceiraService;
 import com.prontudigital.backend.financeiro.servicos.LancamentoFinanceiroService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,7 +23,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -44,6 +50,7 @@ public class FinanceiroController {
 
     private final LancamentoFinanceiroService lancamentoService;
     private final ConsultaFinanceiraService consultaService;
+    private final ExportacaoFinanceiraService exportacaoService;
 
     // ── consultas (RF25-RF27) ────────────────────────────────────
 
@@ -108,6 +115,60 @@ public class FinanceiroController {
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(consultaService.listarMeus(
                 inicio, fim, tipo, categoria, formaPagamento, pageable));
+    }
+
+    // ── exportacao (RF28) ────────────────────────────────────────
+
+    @GetMapping("/lancamentos/exportar")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Exportar lancamentos em PDF ou Excel (RF28)",
+            description = "Mesmos filtros de GET /lancamentos. O arquivo traz todas as linhas "
+                    + "do recorte (ate 5000) e os totais no rodape.")
+    @ApiResponse(responseCode = "200", description = "Arquivo gerado")
+    @ApiResponse(responseCode = "403", description = "Apenas ADMIN")
+    @ApiResponse(responseCode = "422", description = "Filtro invalido ou recorte acima do limite")
+    public ResponseEntity<byte[]> exportar(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            @RequestParam(required = false) TipoLancamento tipo,
+            @RequestParam(required = false) CategoriaLancamento categoria,
+            @RequestParam(required = false) FormaPagamento formaPagamento,
+            @RequestParam(required = false) String vinculo,
+            @Parameter(description = "PDF ou XLSX")
+            @RequestParam(defaultValue = "PDF") FormatoExportacao formato) {
+        FiltroLancamentos filtro = FiltroLancamentos.doAdmin(
+                inicio, fim, tipo, categoria, formaPagamento, vinculo);
+        return download(exportacaoService.exportar(filtro, formato));
+    }
+
+    @GetMapping("/meus-lancamentos/exportar")
+    @PreAuthorize("hasRole('PROFISSIONAL')")
+    @Operation(summary = "Exportar os proprios lancamentos em PDF ou Excel (RF28)",
+            description = "Mesma regra de escopo de /meus-lancamentos: so os do usuario do token.")
+    @ApiResponse(responseCode = "200", description = "Arquivo gerado")
+    @ApiResponse(responseCode = "403", description = "Apenas PROFISSIONAL")
+    @ApiResponse(responseCode = "422", description = "Periodo invertido ou recorte acima do limite")
+    public ResponseEntity<byte[]> exportarMeus(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            @RequestParam(required = false) TipoLancamento tipo,
+            @RequestParam(required = false) CategoriaLancamento categoria,
+            @RequestParam(required = false) FormaPagamento formaPagamento,
+            @Parameter(description = "PDF ou XLSX")
+            @RequestParam(defaultValue = "PDF") FormatoExportacao formato) {
+        return download(exportacaoService.exportarMeus(
+                inicio, fim, tipo, categoria, formaPagamento, formato));
+    }
+
+    private ResponseEntity<byte[]> download(ArquivoGerado arquivo) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(arquivo.nomeArquivo())
+                                .build()
+                                .toString())
+                .contentType(MediaType.parseMediaType(arquivo.contentType()))
+                .body(arquivo.conteudo());
     }
 
     // ── cadastro (RF23/RF24) ─────────────────────────────────────

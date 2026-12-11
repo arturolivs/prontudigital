@@ -3,6 +3,7 @@ package com.prontudigital.backend.financeiro.servicos.impl;
 import com.prontudigital.backend.autenticacao.dto.UsuarioDTO;
 import com.prontudigital.backend.autenticacao.seguranca.UsuarioContexto;
 import com.prontudigital.backend.autenticacao.servicos.UsuarioService;
+import com.prontudigital.backend.financeiro.dto.ExtratoFinanceiro;
 import com.prontudigital.backend.financeiro.dto.FiltroLancamentos;
 import com.prontudigital.backend.financeiro.dto.LancamentoFinanceiroResponseDTO;
 import com.prontudigital.backend.financeiro.dto.ListagemFinanceiraDTO;
@@ -276,6 +277,33 @@ class ConsultaFinanceiraServiceImplTest {
 
             assertTrue(r.content().stream().allMatch(l -> "Bruno".equals(l.nomeProfissional())));
             assertTrue(r.content().stream().allMatch(l -> "Admin".equals(l.nomeCriadoPor())));
+        }
+    }
+
+    // =========================================================
+    @Nested
+    @DisplayName("extrato() - RF28")
+    class Extrato {
+
+        @Test
+        @DisplayName("traz todas as linhas do recorte, sem paginar, com os mesmos totais da lista")
+        void todasAsLinhas() {
+            ExtratoFinanceiro e = service.extrato(admin(null));
+
+            assertEquals(6, e.lancamentos().size());
+            assertTotais("460.50", "1020.00", "-559.50", e.totais());
+            assertEquals(service.listar(admin(null), PAGINA).totais(), e.totais());
+        }
+
+        @Test
+        @DisplayName("RN08: com o filtro do profissional, so as linhas dele")
+        void escopoDoProfissional() {
+            ExtratoFinanceiro e = service.extrato(
+                    FiltroLancamentos.doProfissional(INICIO, FIM, null, null, null, PROF_A));
+
+            assertEquals(3, e.lancamentos().size());
+            assertTrue(e.lancamentos().stream().allMatch(l -> PROF_A.equals(l.profissionalUuid())));
+            assertTotais("150.50", "20.00", "130.50", e.totais());
         }
     }
 

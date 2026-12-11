@@ -1,5 +1,7 @@
 import axios from 'axios'
 import { setupRefreshInterceptor } from './auth.service'
+import { salvarArquivo } from './download'
+import { FormatoExportacao } from '../tipos/relatorio'
 import {
   FiltrosFinanceiro,
   LancamentoFinanceiro,
@@ -64,6 +66,33 @@ export const financeiroAPI = {
       },
     })
     return response.data
+  },
+
+  /**
+   * RF28 — ADMIN: baixa o recorte em PDF ou Excel. Via axios, e não com um
+   * `<a href>`, para que o interceptor envie o token.
+   */
+  exportar: async (
+    filtros: FiltrosFinanceiro,
+    formato: FormatoExportacao,
+  ): Promise<void> => {
+    const response = await api.get('/lancamentos/exportar', {
+      params: { ...parametros(filtros), formato },
+      responseType: 'blob',
+    })
+    salvarArquivo(response, `financeiro_${filtros.inicio}_a_${filtros.fim}`)
+  },
+
+  /** RF28 — PROFISSIONAL: só os próprios lançamentos (RN08). */
+  exportarMeus: async (
+    filtros: Omit<FiltrosFinanceiro, 'vinculo'>,
+    formato: FormatoExportacao,
+  ): Promise<void> => {
+    const response = await api.get('/meus-lancamentos/exportar', {
+      params: { ...parametros({ ...filtros, vinculo: undefined }), formato },
+      responseType: 'blob',
+    })
+    salvarArquivo(response, `meu_financeiro_${filtros.inicio}_a_${filtros.fim}`)
   },
 
   criar: async (

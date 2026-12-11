@@ -75,6 +75,7 @@ export const MENSAGENS = {
     carregarResumoFinanceiro: 'Erro ao carregar o resumo financeiro.',
     salvarLancamento: 'Erro ao salvar o lançamento.',
     excluirLancamento: 'Erro ao excluir o lançamento.',
+    exportarFinanceiro: 'Erro ao exportar os lançamentos.',
   },
   sucesso: {
     horarioRegistrado: 'Horário registrado com sucesso!',

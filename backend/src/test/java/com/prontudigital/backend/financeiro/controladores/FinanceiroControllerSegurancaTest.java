@@ -7,6 +7,9 @@ import com.prontudigital.backend.financeiro.enums.CategoriaLancamento;
 import com.prontudigital.backend.financeiro.enums.FormaPagamento;
 import com.prontudigital.backend.financeiro.enums.TipoLancamento;
 import com.prontudigital.backend.financeiro.servicos.ConsultaFinanceiraService;
+import com.prontudigital.backend.financeiro.servicos.ExportacaoFinanceiraService;
+import com.prontudigital.backend.compartilhado.documento.ArquivoGerado;
+import com.prontudigital.backend.compartilhado.documento.FormatoExportacao;
 import com.prontudigital.backend.financeiro.servicos.LancamentoFinanceiroService;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -32,10 +35,13 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -56,6 +62,7 @@ class FinanceiroControllerSegurancaTest {
 
     @MockitoBean private LancamentoFinanceiroService lancamentoService;
     @MockitoBean private ConsultaFinanceiraService consultaService;
+    @MockitoBean private ExportacaoFinanceiraService exportacaoService;
 
     private static final MultiValueMap<String, String> PERIODO = new LinkedMultiValueMap<>(Map.of(
             "inicio", List.of("2026-12-01"),
@@ -83,13 +90,20 @@ class FinanceiroControllerSegurancaTest {
                         .contentType(MediaType.APPLICATION_JSON).content(json(PEDIDO)),
                 delete("/api/financeiro/lancamentos/{uuid}", LANCAMENTO_UUID),
                 get("/api/financeiro/lancamentos").params(PERIODO),
-                get("/api/financeiro/resumo").params(PERIODO)
+                get("/api/financeiro/resumo").params(PERIODO),
+                get("/api/financeiro/lancamentos/exportar").params(PERIODO).param("formato", "XLSX")
         };
     }
 
-    private static MockHttpServletRequestBuilder meusLancamentos() {
-        return get("/api/financeiro/meus-lancamentos").params(PERIODO);
+    private static MockHttpServletRequestBuilder[] rotasDoProfissional() {
+        return new MockHttpServletRequestBuilder[] {
+                get("/api/financeiro/meus-lancamentos").params(PERIODO),
+                get("/api/financeiro/meus-lancamentos/exportar").params(PERIODO)
+        };
     }
+
+    private static final ArquivoGerado ARQUIVO =
+            ArquivoGerado.de("financeiro_teste", FormatoExportacao.XLSX, new byte[] {1, 2, 3});
 
     @Test
     @WithAnonymousUser
@@ -100,8 +114,10 @@ class FinanceiroControllerSegurancaTest {
         for (MockHttpServletRequestBuilder rota : rotasDoAdmin()) {
             mockMvc.perform(rota).andExpect(status().isForbidden());
         }
-        mockMvc.perform(meusLancamentos()).andExpect(status().isForbidden());
-        verifyNoInteractions(lancamentoService, consultaService);
+        for (MockHttpServletRequestBuilder rota : rotasDoProfissional()) {
+            mockMvc.perform(rota).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(lancamentoService, consultaService, exportacaoService);
     }
 
     @ParameterizedTest(name = "nega {0} nas rotas do ADMIN")
@@ -112,23 +128,31 @@ class FinanceiroControllerSegurancaTest {
             mockMvc.perform(rota.with(user("usuario").roles(perfil)))
                     .andExpect(status().isForbidden());
         }
-        verifyNoInteractions(lancamentoService, consultaService);
+        verifyNoInteractions(lancamentoService, consultaService, exportacaoService);
     }
 
-    @ParameterizedTest(name = "nega {0} em /meus-lancamentos")
+    @ParameterizedTest(name = "nega {0} nas rotas do profissional")
     @ValueSource(strings = {"PACIENTE", "ADMIN"})
-    @DisplayName("RN09: /meus-lancamentos e so do PROFISSIONAL")
+    @DisplayName("RN09: /meus-lancamentos e a exportacao dele sao so do PROFISSIONAL")
     void meusLancamentosSoProfissional(String perfil) throws Exception {
-        mockMvc.perform(meusLancamentos().with(user("usuario").roles(perfil)))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(consultaService);
+        for (MockHttpServletRequestBuilder rota : rotasDoProfissional()) {
+            mockMvc.perform(rota.with(user("usuario").roles(perfil)))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(consultaService, exportacaoService);
     }
 
     @Test
     @WithMockUser(roles = "PROFISSIONAL")
-    @DisplayName("permite PROFISSIONAL consultar os proprios lancamentos")
+    @DisplayName("permite PROFISSIONAL consultar e exportar os proprios lancamentos")
     void permiteProfissionalMeusLancamentos() throws Exception {
-        mockMvc.perform(meusLancamentos()).andExpect(status().isOk());
+        when(exportacaoService.exportarMeus(any(), any(), any(), any(), any(), any()))
+                .thenReturn(ARQUIVO);
+
+        mockMvc.perform(get("/api/financeiro/meus-lancamentos").params(PERIODO))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/financeiro/meus-lancamentos/exportar").params(PERIODO))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -137,6 +161,32 @@ class FinanceiroControllerSegurancaTest {
     void permiteAdminConsultar() throws Exception {
         mockMvc.perform(get("/api/financeiro/lancamentos").params(PERIODO)).andExpect(status().isOk());
         mockMvc.perform(get("/api/financeiro/resumo").params(PERIODO)).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("exportacao do ADMIN responde o arquivo como anexo, com nome e content-type")
+    void exportacaoAdmin() throws Exception {
+        when(exportacaoService.exportar(any(), eq(FormatoExportacao.XLSX))).thenReturn(ARQUIVO);
+
+        mockMvc.perform(get("/api/financeiro/lancamentos/exportar")
+                        .params(PERIODO).param("formato", "XLSX"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("attachment")))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("financeiro_teste.xlsx")))
+                .andExpect(content().contentType(FormatoExportacao.XLSX.contentType()));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("formato desconhecido e recusado antes do servico")
+    void formatoInvalido() throws Exception {
+        mockMvc.perform(get("/api/financeiro/lancamentos/exportar")
+                        .params(PERIODO).param("formato", "DOCX"))
+                .andExpect(status().is4xxClientError());
+        verifyNoInteractions(exportacaoService);
     }
 
     @Test

@@ -8,9 +8,20 @@ import java.math.BigDecimal;
  */
 public enum TipoLancamento {
 
-    ENTRADA,
+    ENTRADA("Entrada"),
 
-    SAIDA;
+    SAIDA("Saída");
+
+    private final String rotulo;
+
+    TipoLancamento(String rotulo) {
+        this.rotulo = rotulo;
+    }
+
+    /** Nome para documentos (PDF/Excel). O JSON continua usando name(). */
+    public String rotulo() {
+        return rotulo;
+    }
 
     /** Valor com o sinal que o tipo da ao saldo. */
     public BigDecimal comSinal(BigDecimal valor) {

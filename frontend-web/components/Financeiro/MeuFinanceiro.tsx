@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import BotoesExportacao from './BotoesExportacao'
 import CartoesTotais from './CartoesTotais'
 import FiltrosFinanceiro from './FiltrosFinanceiro'
 import Paginacao from './Paginacao'
@@ -95,6 +96,10 @@ export default function MeuFinanceiro() {
       <section className="fin-painel">
         <div className="fin-painel-cabecalho">
           <h2 className="fin-painel-titulo">Meus lançamentos</h2>
+          <BotoesExportacao
+            onExportar={formato => financeiroAPI.exportarMeus(filtros, formato)}
+            desabilitado={carregando || !listagem?.totalElements}
+          />
         </div>
         {listagem ? (
           <>
