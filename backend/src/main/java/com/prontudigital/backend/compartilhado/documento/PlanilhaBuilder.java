@@ -6,6 +6,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -21,15 +22,24 @@ public class PlanilhaBuilder implements AutoCloseable {
 
     private final Workbook workbook = new XSSFWorkbook();
     private final CellStyle estiloCabecalho;
+    private final CellStyle estiloMonetario;
 
     public PlanilhaBuilder() {
         Font fonte = workbook.createFont();
         fonte.setBold(true);
         estiloCabecalho = workbook.createCellStyle();
         estiloCabecalho.setFont(fonte);
+
+        estiloMonetario = workbook.createCellStyle();
+        estiloMonetario.setDataFormat(workbook.createDataFormat().getFormat("#,##0.00"));
     }
 
-    public PlanilhaBuilder aba(String nome, List<String> colunas, List<List<String>> linhas) {
+    /**
+     * Cria uma aba. Cada valor vira texto, exceto {@link BigDecimal}, que vira
+     * celula numerica com duas casas — dinheiro precisa poder ser somado no
+     * Excel, e texto como "R$ 10,00" nao soma.
+     */
+    public PlanilhaBuilder aba(String nome, List<String> colunas, List<? extends List<?>> linhas) {
         Sheet aba = workbook.createSheet(nome);
 
         Row cabecalho = aba.createRow(0);
@@ -40,10 +50,10 @@ public class PlanilhaBuilder implements AutoCloseable {
         }
 
         int numeroLinha = 1;
-        for (List<String> linha : linhas) {
+        for (List<?> linha : linhas) {
             Row row = aba.createRow(numeroLinha++);
             for (int i = 0; i < linha.size(); i++) {
-                row.createCell(i).setCellValue(linha.get(i) == null ? "" : linha.get(i));
+                preencher(row.createCell(i), linha.get(i));
             }
         }
 
@@ -56,6 +66,17 @@ public class PlanilhaBuilder implements AutoCloseable {
         }
 
         return this;
+    }
+
+    private void preencher(Cell celula, Object valor) {
+        if (valor instanceof BigDecimal numero) {
+            // O Excel guarda double de qualquer forma; com 2 casas e ate 12
+            // digitos o valor exibido e exato.
+            celula.setCellValue(numero.doubleValue());
+            celula.setCellStyle(estiloMonetario);
+        } else {
+            celula.setCellValue(valor == null ? "" : valor.toString());
+        }
     }
 
     public byte[] gerar() {

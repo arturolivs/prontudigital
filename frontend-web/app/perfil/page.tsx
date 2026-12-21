@@ -14,6 +14,8 @@ import {
   Camera,
 } from 'lucide-react'
 import Layout from '@/components/Layout/Layout'
+import CampoValidado from '@/components/CampoValidado'
+import MeuFinanceiro from '@/components/Financeiro/MeuFinanceiro'
 import { RotaProtegida } from '@/components/RotaProtegida'
 import { useAuth } from '@/contexts/AuthContext'
 import { useNotificacao } from '@/contexts/ToastContext'
@@ -30,10 +32,9 @@ import { Usuario } from '@/tipos/autenticacao'
 import './perfil.css'
 
 const PERFIS_ROTULO: Record<string, string> = {
-  ROLE_ADMIN: 'Administrador',
-  ROLE_PROFISSIONAL: 'Profissional',
-  ROLE_PACIENTE: 'Paciente',
-  USUARIO: 'Usuário',
+  ADMIN: 'Administrador',
+  PROFISSIONAL: 'Profissional',
+  PACIENTE: 'Paciente',
 }
 
 // Espelham TIPOS_AVATAR e TAMANHO_MAXIMO_AVATAR do UsuarioServiceImpl. A
@@ -70,12 +71,24 @@ function focarPrimeiroErro(erros: Record<string, string>, ordem: string[]) {
   elemento.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
+type AbaPerfil = 'dados' | 'financeiro'
+
+const ABAS_PERFIL: { id: AbaPerfil; rotulo: string }[] = [
+  { id: 'dados', rotulo: 'Meus dados' },
+  { id: 'financeiro', rotulo: 'Meu financeiro' },
+]
+
 export default function PerfilPage() {
   const { temPerfil } = useAuth()
   const { exibirNotificacao } = useNotificacao()
 
   const isAdmin = temPerfil('ROLE_ADMIN')
   const perfilLayout = isAdmin ? 'ROLE_ADMIN' : 'ROLE_PROFISSIONAL'
+
+  // RF27: "Meu financeiro" é do PROFISSIONAL — a rota do backend recusa os
+  // demais perfis (RN08/RN09), então a aba nem aparece para eles.
+  const isProfissional = temPerfil('ROLE_PROFISSIONAL')
+  const [aba, setAba] = useState<AbaPerfil>('dados')
 
   const [dadosUsuario, setDadosUsuario] = useState<Usuario | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -369,15 +382,44 @@ export default function PerfilPage() {
   return (
     <Layout perfil={perfilLayout}>
       <RotaProtegida perfisNecessarios={['ROLE_PROFISSIONAL', 'ROLE_ADMIN']}>
-        <div className="perfil-page">
+        <div
+          className={`perfil-page${aba === 'financeiro' ? ' perfil-page--largo' : ''}`}
+        >
           <div className="perfil-header">
             <div className="perfil-header-texto">
               <h1>Meu Perfil</h1>
-              <p>Atualize suas informações pessoais e de contato</p>
+              <p>
+                {aba === 'financeiro'
+                  ? 'Entradas e saídas vinculadas a você'
+                  : 'Atualize suas informações pessoais e de contato'}
+              </p>
             </div>
           </div>
 
-          <div className="perfil-conteudo">
+          {isProfissional && (
+            <div
+              className="perfil-abas"
+              role="tablist"
+              aria-label="Seções do perfil"
+            >
+              {ABAS_PERFIL.map(({ id, rotulo }) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={aba === id}
+                  className={`perfil-aba${aba === id ? ' perfil-aba-ativa' : ''}`}
+                  onClick={() => setAba(id)}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Montado só na aba: o financeiro não é buscado a cada visita ao perfil. */}
+          {aba === 'financeiro' && isProfissional && <MeuFinanceiro />}
+
+          <div className="perfil-conteudo" hidden={aba !== 'dados'}>
             {/* Avatar + identidade */}
             <div className="perfil-identidade">
               <div className="perfil-avatar-bloco">
@@ -448,44 +490,42 @@ export default function PerfilPage() {
                   <label htmlFor="nomeCompleto">
                     Nome Completo <span className="campo-obrigatorio">*</span>
                   </label>
-                  <div className="campo-icone-wrapper">
-                    <User size={16} className="campo-icone" />
-                    <input
-                      id="nomeCompleto"
-                      type="text"
-                      className={`campo-input com-icone${erros.nomeCompleto ? ' campo-input--erro' : ''}`}
-                      value={nomeCompleto}
-                      onChange={e => {
-                        setNomeCompleto(e.target.value)
-                        setErros(prev => ({ ...prev, nomeCompleto: '' }))
-                      }}
-                      placeholder="Seu nome completo"
-                    />
-                  </div>
-                  {erros.nomeCompleto && (
-                    <span className="campo-erro">{erros.nomeCompleto}</span>
-                  )}
+                  <CampoValidado erro={erros.nomeCompleto}>
+                    <div className="campo-icone-wrapper">
+                      <User size={16} className="campo-icone" />
+                      <input
+                        id="nomeCompleto"
+                        type="text"
+                        className="campo-input com-icone"
+                        value={nomeCompleto}
+                        onChange={e => {
+                          setNomeCompleto(e.target.value)
+                          setErros(prev => ({ ...prev, nomeCompleto: '' }))
+                        }}
+                        placeholder="Seu nome completo"
+                      />
+                    </div>
+                  </CampoValidado>
                 </div>
 
                 <div className="campo">
                   <label htmlFor="email">Email</label>
-                  <div className="campo-icone-wrapper">
-                    <Mail size={16} className="campo-icone" />
-                    <input
-                      id="email"
-                      type="email"
-                      className={`campo-input com-icone${erros.email ? ' campo-input--erro' : ''}`}
-                      value={email}
-                      onChange={e => {
-                        setEmail(e.target.value)
-                        setErros(prev => ({ ...prev, email: '' }))
-                      }}
-                      placeholder="seu@email.com"
-                    />
-                  </div>
-                  {erros.email && (
-                    <span className="campo-erro">{erros.email}</span>
-                  )}
+                  <CampoValidado erro={erros.email}>
+                    <div className="campo-icone-wrapper">
+                      <Mail size={16} className="campo-icone" />
+                      <input
+                        id="email"
+                        type="email"
+                        className="campo-input com-icone"
+                        value={email}
+                        onChange={e => {
+                          setEmail(e.target.value)
+                          setErros(prev => ({ ...prev, email: '' }))
+                        }}
+                        placeholder="seu@email.com"
+                      />
+                    </div>
+                  </CampoValidado>
                 </div>
 
                 <div className="campo">
@@ -638,7 +678,7 @@ export default function PerfilPage() {
                           .slice(0, 2),
                       }))
                     }
-                    placeholder="SP"
+                    placeholder="PE"
                     maxLength={2}
                   />
                 </div>
@@ -713,70 +753,68 @@ export default function PerfilPage() {
               <div className="perfil-campos">
                 <div className="campo">
                   <label htmlFor="senhaAtual">Senha atual</label>
-                  <div className="campo-icone-wrapper">
-                    <Lock size={16} className="campo-icone" />
-                    <input
-                      id="senhaAtual"
-                      type={mostrarSenhas.atual ? 'text' : 'password'}
-                      className={`campo-input com-icone com-toggle${errosSenha.senhaAtual ? ' campo-input--erro' : ''}`}
-                      value={senhaAtual}
-                      onChange={e => {
-                        setSenhaAtual(e.target.value)
-                        setErrosSenha(prev => ({ ...prev, senhaAtual: '' }))
-                      }}
-                      placeholder="Digite sua senha atual"
-                      autoComplete="current-password"
-                    />
-                    <button
-                      type="button"
-                      className="campo-toggle-visibilidade"
-                      onClick={() => toggleVisibilidade('atual')}
-                      tabIndex={-1}
-                    >
-                      {mostrarSenhas.atual ? (
-                        <EyeOff size={16} />
-                      ) : (
-                        <Eye size={16} />
-                      )}
-                    </button>
-                  </div>
-                  {errosSenha.senhaAtual && (
-                    <span className="campo-erro">{errosSenha.senhaAtual}</span>
-                  )}
+                  <CampoValidado erro={errosSenha.senhaAtual} acaoDireita>
+                    <div className="campo-icone-wrapper">
+                      <Lock size={16} className="campo-icone" />
+                      <input
+                        id="senhaAtual"
+                        type={mostrarSenhas.atual ? 'text' : 'password'}
+                        className="campo-input com-icone com-toggle"
+                        value={senhaAtual}
+                        onChange={e => {
+                          setSenhaAtual(e.target.value)
+                          setErrosSenha(prev => ({ ...prev, senhaAtual: '' }))
+                        }}
+                        placeholder="Digite sua senha atual"
+                        autoComplete="current-password"
+                      />
+                      <button
+                        type="button"
+                        className="campo-toggle-visibilidade"
+                        onClick={() => toggleVisibilidade('atual')}
+                        tabIndex={-1}
+                      >
+                        {mostrarSenhas.atual ? (
+                          <EyeOff size={16} />
+                        ) : (
+                          <Eye size={16} />
+                        )}
+                      </button>
+                    </div>
+                  </CampoValidado>
                 </div>
 
                 <div className="campo">
                   <label htmlFor="novaSenha">Nova senha</label>
-                  <div className="campo-icone-wrapper">
-                    <Lock size={16} className="campo-icone" />
-                    <input
-                      id="novaSenha"
-                      type={mostrarSenhas.nova ? 'text' : 'password'}
-                      className={`campo-input com-icone com-toggle${errosSenha.novaSenha ? ' campo-input--erro' : ''}`}
-                      value={novaSenha}
-                      onChange={e => {
-                        setNovaSenha(e.target.value)
-                        setErrosSenha(prev => ({ ...prev, novaSenha: '' }))
-                      }}
-                      placeholder="Mínimo de 6 caracteres"
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      className="campo-toggle-visibilidade"
-                      onClick={() => toggleVisibilidade('nova')}
-                      tabIndex={-1}
-                    >
-                      {mostrarSenhas.nova ? (
-                        <EyeOff size={16} />
-                      ) : (
-                        <Eye size={16} />
-                      )}
-                    </button>
-                  </div>
-                  {errosSenha.novaSenha && (
-                    <span className="campo-erro">{errosSenha.novaSenha}</span>
-                  )}
+                  <CampoValidado erro={errosSenha.novaSenha} acaoDireita>
+                    <div className="campo-icone-wrapper">
+                      <Lock size={16} className="campo-icone" />
+                      <input
+                        id="novaSenha"
+                        type={mostrarSenhas.nova ? 'text' : 'password'}
+                        className="campo-input com-icone com-toggle"
+                        value={novaSenha}
+                        onChange={e => {
+                          setNovaSenha(e.target.value)
+                          setErrosSenha(prev => ({ ...prev, novaSenha: '' }))
+                        }}
+                        placeholder="Mínimo de 6 caracteres"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="campo-toggle-visibilidade"
+                        onClick={() => toggleVisibilidade('nova')}
+                        tabIndex={-1}
+                      >
+                        {mostrarSenhas.nova ? (
+                          <EyeOff size={16} />
+                        ) : (
+                          <Eye size={16} />
+                        )}
+                      </button>
+                    </div>
+                  </CampoValidado>
                   {novaSenha && !errosSenha.novaSenha && (
                     <div className="senha-forca">
                       <div
@@ -795,38 +833,38 @@ export default function PerfilPage() {
 
                 <div className="campo">
                   <label htmlFor="confirmarSenha">Confirmar nova senha</label>
-                  <div className="campo-icone-wrapper">
-                    <Lock size={16} className="campo-icone" />
-                    <input
-                      id="confirmarSenha"
-                      type={mostrarSenhas.confirmar ? 'text' : 'password'}
-                      className={`campo-input com-icone com-toggle${errosSenha.confirmarSenha ? ' campo-input--erro' : ''}`}
-                      value={confirmarSenha}
-                      onChange={e => {
-                        setConfirmarSenha(e.target.value)
-                        setErrosSenha(prev => ({ ...prev, confirmarSenha: '' }))
-                      }}
-                      placeholder="Repita a nova senha"
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      className="campo-toggle-visibilidade"
-                      onClick={() => toggleVisibilidade('confirmar')}
-                      tabIndex={-1}
-                    >
-                      {mostrarSenhas.confirmar ? (
-                        <EyeOff size={16} />
-                      ) : (
-                        <Eye size={16} />
-                      )}
-                    </button>
-                  </div>
-                  {errosSenha.confirmarSenha && (
-                    <span className="campo-erro">
-                      {errosSenha.confirmarSenha}
-                    </span>
-                  )}
+                  <CampoValidado erro={errosSenha.confirmarSenha} acaoDireita>
+                    <div className="campo-icone-wrapper">
+                      <Lock size={16} className="campo-icone" />
+                      <input
+                        id="confirmarSenha"
+                        type={mostrarSenhas.confirmar ? 'text' : 'password'}
+                        className="campo-input com-icone com-toggle"
+                        value={confirmarSenha}
+                        onChange={e => {
+                          setConfirmarSenha(e.target.value)
+                          setErrosSenha(prev => ({
+                            ...prev,
+                            confirmarSenha: '',
+                          }))
+                        }}
+                        placeholder="Repita a nova senha"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="campo-toggle-visibilidade"
+                        onClick={() => toggleVisibilidade('confirmar')}
+                        tabIndex={-1}
+                      >
+                        {mostrarSenhas.confirmar ? (
+                          <EyeOff size={16} />
+                        ) : (
+                          <Eye size={16} />
+                        )}
+                      </button>
+                    </div>
+                  </CampoValidado>
                 </div>
               </div>
 
