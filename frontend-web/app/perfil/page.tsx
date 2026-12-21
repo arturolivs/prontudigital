@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import Layout from '@/components/Layout/Layout'
 import CampoValidado from '@/components/CampoValidado'
+import MeuFinanceiro from '@/components/Financeiro/MeuFinanceiro'
 import { RotaProtegida } from '@/components/RotaProtegida'
 import { useAuth } from '@/contexts/AuthContext'
 import { useNotificacao } from '@/contexts/ToastContext'
@@ -70,12 +71,24 @@ function focarPrimeiroErro(erros: Record<string, string>, ordem: string[]) {
   elemento.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
+type AbaPerfil = 'dados' | 'financeiro'
+
+const ABAS_PERFIL: { id: AbaPerfil; rotulo: string }[] = [
+  { id: 'dados', rotulo: 'Meus dados' },
+  { id: 'financeiro', rotulo: 'Meu financeiro' },
+]
+
 export default function PerfilPage() {
   const { temPerfil } = useAuth()
   const { exibirNotificacao } = useNotificacao()
 
   const isAdmin = temPerfil('ROLE_ADMIN')
   const perfilLayout = isAdmin ? 'ROLE_ADMIN' : 'ROLE_PROFISSIONAL'
+
+  // RF27: "Meu financeiro" é do PROFISSIONAL — a rota do backend recusa os
+  // demais perfis (RN08/RN09), então a aba nem aparece para eles.
+  const isProfissional = temPerfil('ROLE_PROFISSIONAL')
+  const [aba, setAba] = useState<AbaPerfil>('dados')
 
   const [dadosUsuario, setDadosUsuario] = useState<Usuario | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -369,15 +382,44 @@ export default function PerfilPage() {
   return (
     <Layout perfil={perfilLayout}>
       <RotaProtegida perfisNecessarios={['ROLE_PROFISSIONAL', 'ROLE_ADMIN']}>
-        <div className="perfil-page">
+        <div
+          className={`perfil-page${aba === 'financeiro' ? ' perfil-page--largo' : ''}`}
+        >
           <div className="perfil-header">
             <div className="perfil-header-texto">
               <h1>Meu Perfil</h1>
-              <p>Atualize suas informações pessoais e de contato</p>
+              <p>
+                {aba === 'financeiro'
+                  ? 'Entradas e saídas vinculadas a você'
+                  : 'Atualize suas informações pessoais e de contato'}
+              </p>
             </div>
           </div>
 
-          <div className="perfil-conteudo">
+          {isProfissional && (
+            <div
+              className="perfil-abas"
+              role="tablist"
+              aria-label="Seções do perfil"
+            >
+              {ABAS_PERFIL.map(({ id, rotulo }) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={aba === id}
+                  className={`perfil-aba${aba === id ? ' perfil-aba-ativa' : ''}`}
+                  onClick={() => setAba(id)}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Montado só na aba: o financeiro não é buscado a cada visita ao perfil. */}
+          {aba === 'financeiro' && isProfissional && <MeuFinanceiro />}
+
+          <div className="perfil-conteudo" hidden={aba !== 'dados'}>
             {/* Avatar + identidade */}
             <div className="perfil-identidade">
               <div className="perfil-avatar-bloco">

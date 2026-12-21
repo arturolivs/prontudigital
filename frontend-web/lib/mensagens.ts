@@ -71,6 +71,11 @@ export const MENSAGENS = {
     logoTipoInvalido:
       'Formato não permitido para a logo. Envie JPG, PNG ou WEBP.',
     logoTamanho: 'Logo muito grande. O tamanho máximo é 2 MB.',
+    carregarFinanceiro: 'Erro ao carregar os lançamentos financeiros.',
+    carregarResumoFinanceiro: 'Erro ao carregar o resumo financeiro.',
+    salvarLancamento: 'Erro ao salvar o lançamento.',
+    excluirLancamento: 'Erro ao excluir o lançamento.',
+    exportarFinanceiro: 'Erro ao exportar os lançamentos.',
   },
   sucesso: {
     horarioRegistrado: 'Horário registrado com sucesso!',
@@ -102,6 +107,9 @@ export const MENSAGENS = {
     procedimentoCriado: 'Procedimento criado com sucesso!',
     procedimentoAtualizado: 'Procedimento atualizado com sucesso!',
     procedimentoExcluido: 'Procedimento excluído com sucesso!',
+    lancamentoCriado: 'Lançamento registrado com sucesso!',
+    lancamentoAtualizado: 'Lançamento atualizado com sucesso!',
+    lancamentoExcluido: 'Lançamento excluído.',
   },
   validacao: {
     // Mensagens genéricas do CampoValidado (validação nativa: required,
@@ -131,6 +139,7 @@ export const MENSAGENS = {
     dorForaDaEscala: 'A escala de dor deve ser um número inteiro de 0 a 10.',
     medidaForaDaFaixa:
       'As medidas da ferida devem ser números entre 0 e 999,99 cm.',
+    valorMonetarioPositivo: 'Informe um valor maior que zero.',
   },
 } as const
 
