@@ -61,6 +61,12 @@ Sistema de prontuário eletrônico e agendamento para clínicas de enfermagem es
 **Relatórios**
 - Atendimentos e taxa de ocupação, exportáveis em PDF e XLSX
 
+**Financeiro**
+- Livro-caixa: lançamentos de entrada e saída com categoria, forma de pagamento e vínculo (um profissional ou a clínica)
+- Gestão do ADMIN em `/dashboard/financeiro`: filtros, totais do período e resumo por forma de pagamento e por profissional
+- Aba "Meu financeiro" no perfil do profissional, somente leitura e restrita aos lançamentos dele
+- Exportação em PDF e XLSX; exclusão lógica com autoria registrada
+
 **Administração**
 - Cadastro de usuários e de procedimentos
 - **Configuração da clínica**: identificação, endereço, logo e rodapé aplicados aos documentos e à tela de login
@@ -90,6 +96,7 @@ graph TB
         SCHED[agendamento<br/>Agenda · Fichas clínicas · Fila de espera]
         PRONT[prontuario<br/>Anamnese · Anexos · Prescrições · Atestados]
         REL[relatorio<br/>Atendimentos · Ocupação · PDF e XLSX]
+        FIN[financeiro<br/>Lançamentos · Totais · Resumo · PDF e XLSX]
         NOTIF[notificacao<br/>WhatsApp · Lembrete 48h / Confirmação 24h]
         CFG[configuracao<br/>Marca da clínica]
         SHARED[compartilhado<br/>Armazenamento · Documento · Mensagens]
@@ -97,6 +104,7 @@ graph TB
         SCHED --> SHARED
         PRONT --> SHARED
         REL --> SHARED
+        FIN --> SHARED
         CFG --> SHARED
         NOTIF --> SCHED
     end
@@ -201,8 +209,9 @@ stateDiagram-v2
 |---|---|---|
 | Caddy | 2 (alpine) | Proxy reverso, TLS automático, cabeçalhos de segurança |
 
-> O módulo `gateway/` (Spring Cloud Gateway) foi **substituído pelo Caddy** em dev e em
-> produção. Ele fazia apenas roteamento e CORS: o Caddy faz o primeiro e elimina o
+> O antigo módulo `gateway/` (Spring Cloud Gateway) foi **substituído pelo Caddy** em dev e
+> em produção, e removido do repositório (segue no histórico do Git). Ele fazia apenas
+> roteamento e CORS: o Caddy faz o primeiro e elimina o
 > segundo, servindo frontend e API no mesmo domínio. A troca ainda dispensa uma JVM
 > (~300 MB e ~30 s de boot) e trouxe TLS de graça.
 
@@ -226,7 +235,8 @@ stateDiagram-v2
 |---|---|
 | PostgreSQL 15/16 | Banco de dados relacional |
 | Docker + Docker Compose | Containerização e orquestração |
-| Nginx | Servidor estático para build de produção do frontend |
+| Caddy | Proxy reverso e TLS — o frontend roda como servidor Node (Next.js standalone) |
+| GitHub Actions + GHCR | CI, build das imagens e deploy na VPS |
 
 ---
 
@@ -251,6 +261,7 @@ prontudigital/
 │   │   ├── prontuario/                      # PEP: anamnese, anexos, prescrições, atestados
 │   │   │   └── seguranca/                   # ProntuarioPermissaoPolicy (RN03)
 │   │   ├── relatorio/                       # RF19/RF20 + exportação PDF/XLSX
+│   │   ├── financeiro/                      # RF23–RF28: lançamentos, totais, resumo, exportação
 │   │   ├── notificacao/                     # Scheduler e integração WhatsApp Cloud API
 │   │   ├── configuracao/                    # Dados e marca da clínica (white-label)
 │   │   └── compartilhado/
@@ -264,7 +275,7 @@ prontudigital/
 │   │   ├── application-dev.yaml             # Container de desenvolvimento
 │   │   ├── application-prod.yaml
 │   │   ├── messages.properties              # Mensagens centralizadas (i18n)
-│   │   └── db/migracoes/                    # Flyway V1–V26
+│   │   └── db/migracoes/                    # Flyway V1–V27
 │   ├── src/test/java/                       # 19 classes com Mockito + 2 @SpringBootTest
 │   ├── Dockerfile.dev  ·  Dockerfile.prod
 │   └── pom.xml
@@ -296,8 +307,6 @@ prontudigital/
 │   ├── Dockerfile.dev  ·  Dockerfile.prod
 │   └── package.json
 │
-├── gateway/                                 # LEGADO — substituído pelo Caddy; não sobe
-│
 ├── docker/
 │   ├── dev/
 │   │   ├── docker-compose.yml               # Stack de desenvolvimento com hot reload
@@ -306,16 +315,17 @@ prontudigital/
 │   │   └── .env.dev.example
 │   └── prod/
 │       ├── docker-compose.prod.yml
+│       ├── docker-compose.ghcr.yml          # Override: imagens do GHCR, sem build na VPS
 │       ├── Caddyfile                        # TLS automático
+│       ├── scripts/deploy.sh                # Chamado pelo CD — backup, pull, rollback
 │       ├── scripts/backup.sh                # RNF02 — banco + anexos
 │       ├── scripts/restore.sh
 │       └── .env.prod.example
 │
-├── ajustar_campos/                          # PDFs-modelo das fichas clínicas
+├── .github/workflows/                       # ci.yml e cd.yml — ver doc/CICD.md
+├── doc/                                     # DEPLOY, CICD, GITHUB_ACTIONS, Requisitos…
+├── testes-carga/                            # k6 + seed — RNF05/RNF06
 ├── .editorconfig                            # UTF-8 e indentação — ver nota em Testes
-├── ANALISE_DEPLOY.md                        # Comparativo de plataformas de hospedagem
-├── PLANO_PROXIMOS_PASSOS.md
-├── Requisitos.md                            # RFs e RNFs
 └── README.md
 ```
 
@@ -323,8 +333,8 @@ prontudigital/
 
 ## 🗄 Banco de Dados
 
-O esquema é gerenciado pelo **Flyway**: são **26 migrações**, numeradas de `V1` a
-`V26`, sem lacunas, em `backend/src/main/resources/db/migracoes/`.
+O esquema é gerenciado pelo **Flyway**: são **27 migrações**, numeradas de `V1` a
+`V27`, sem lacunas, em `backend/src/main/resources/db/migracoes/`.
 
 Elas criam **apenas schema e dado de referência** — os três `perfis`, os dois
 `procedimentos` iniciais e a linha única de `configuracao_clinica`, todos
@@ -360,6 +370,7 @@ boot, via `BootstrapAdminRunner` (`ADMIN_USERNAME` / `ADMIN_SENHA` no `.env`).
 | V24 | `configuracao_clinica` | Marca e dados da clínica (white-label) — inclui a linha `id = 1` |
 | V25 | `usuarios.avatar_*` | Avatar do usuário (referência; o binário fica em volume) |
 | V26 | `log_notificacoes_whatsapp` (colunas) | Rastreio de entrega do WhatsApp |
+| V27 | `lancamentos_financeiros` | Livro-caixa (RF23–RF28): `CHECK` de valor positivo e de exclusão lógica completa; índices parciais sobre os não excluídos |
 
 > **Renumeradas em 15/09/2026.** A numeração antiga ia até `V30` e pulava
 > `V14`, `V15` e `V21`. Como o banco de produção ainda não existia, a sequência
@@ -643,6 +654,31 @@ total. Todas vêm `null` quando não há base de comparação, em vez de zero.
 `taxaOcupacao` compara as horas ocupadas com o expediente do RF05 e exige um
 profissional filtrado que tenha horários cadastrados; caso contrário vem `null`.
 
+### Financeiro — `/api/financeiro`
+
+Só o ADMIN escreve (RN07). O PROFISSIONAL tem rotas próprias, em que o vínculo
+vem sempre do token e não é aceito como parâmetro (RN08). PACIENTE não acessa
+nada (RN09). Todas as consultas exigem `inicio` e `fim`; os filtros opcionais são
+`tipo`, `categoria` e `formaPagamento`, e o ADMIN tem ainda `vinculo`
+(`TODOS`, `CLINICA` ou o uuid de um profissional).
+
+| Método | Endpoint | Descrição | Acesso |
+|---|---|---|---|
+| `POST` | `/lancamentos` | Cria lançamento (RF23) | ADMIN |
+| `GET` | `/lancamentos/{uuid}` | Detalhe com autoria | ADMIN |
+| `PUT` | `/lancamentos/{uuid}` | Edita (RF24) | ADMIN |
+| `DELETE` | `/lancamentos/{uuid}` | Exclusão lógica (RN10) | ADMIN |
+| `GET` | `/lancamentos?inicio=&fim=[&...&vinculo=&page=&size=]` | Lista paginada com totais do filtro inteiro (RF25) | ADMIN |
+| `GET` | `/resumo?inicio=&fim=` | Consolidado, por forma de pagamento e por vínculo (RF26) | ADMIN |
+| `GET` | `/lancamentos/exportar?...&formato=PDF\|XLSX` | Recorte como arquivo (RF28) | ADMIN |
+| `GET` | `/meus-lancamentos?inicio=&fim=[&...]` | Lançamentos do próprio profissional (RF27) | PROFISSIONAL |
+| `GET` | `/meus-lancamentos/exportar?...&formato=PDF\|XLSX` | Idem, como arquivo (RF28) | PROFISSIONAL |
+
+Os totais são somados no banco sobre o filtro inteiro, não sobre a página. A
+página tem no máximo 100 itens e a ordenação é fixa (data e criação,
+decrescente). A exportação recusa com 422 um recorte acima de 5000 lançamentos,
+em vez de entregar um arquivo truncado.
+
 ### Horários de Trabalho — `/api/horarios-trabalho`
 
 Expediente semanal do profissional (RF05). Alimenta a validação de disponibilidade:
@@ -733,8 +769,8 @@ profissional que nunca definiu expediente.
 
 | Perfil | Capacidades |
 |---|---|
-| `ADMIN` | Gestão completa de usuários, acesso a todos os dados |
-| `PROFISSIONAL` | Agenda, agendamentos, bloqueios, evoluções clínicas |
+| `ADMIN` | Gestão completa de usuários, acesso a todos os dados, lançamentos financeiros |
+| `PROFISSIONAL` | Agenda, agendamentos, bloqueios, evoluções clínicas, consulta dos próprios lançamentos financeiros |
 | `PACIENTE` | Visualiza próprios agendamentos, confirma presença |
 
 ---
@@ -989,10 +1025,7 @@ npx next build      # build de produção (valida também o CSS)
 
 ## 🚢 Implantação
 
-O comparativo de plataformas de hospedagem — silo vs. schema vs. pool, custos,
-latência e implicações de LGPD — está em **[`ANALISE_DEPLOY.md`](ANALISE_DEPLOY.md)**.
-
-**Resumo:** para uma clínica com poucos profissionais, uma **VPS única em São
+Para uma clínica com poucos profissionais, uma **VPS única em São
 Paulo rodando o `docker-compose.prod.yml`** entrega o melhor custo-benefício. A
 conteinerização já resolve rede interna isolada, TLS automático, healthcheck e
 limites de recurso; um PaaS cobraria mais para desmontar esse arranjo.
@@ -1073,7 +1106,7 @@ Uso, cópia ou distribuição requerem autorização expressa dos autores.
 **Fichas clínicas**
 
 Os modelos de Anamnese, Evolução de Enfermagem e Evolução Diária de Curativos
-seguem os PDFs de referência em `ajustar_campos/modelos/`. A avaliação de ferida
+seguem os modelos de ficha em papel usados pela clínica. A avaliação de ferida
 adota a legenda **TIME** (*Tissue, Infection/inflammation, Moisture, Edge*),
 padrão consolidado na literatura de cuidado com feridas.
 
@@ -1081,8 +1114,7 @@ padrão consolidado na literatura de cuidado com feridas.
 
 O sistema trata **dados de saúde**, classificados como sensíveis pelo Art. 11 da
 [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm).
-As decisões de arquitetura e hospedagem levam isso em conta — ver
-[`ANALISE_DEPLOY.md`](ANALISE_DEPLOY.md).
+As decisões de arquitetura e hospedagem levam isso em conta.
 
 ---
 

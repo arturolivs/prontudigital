@@ -36,6 +36,42 @@ export function mascaraCEP(valor: string): string {
   return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`
 }
 
+/**
+ * Valor monetário em reais enquanto se digita, no estilo calculadora: os
+ * dígitos entram pela direita como centavos ("15000" → "150,00").
+ *
+ * Trabalha só com texto, sem ponto flutuante, e limita a 12 dígitos — o
+ * NUMERIC(12,2) do banco (10 inteiros e 2 decimais).
+ */
+export function mascaraMoeda(valor: string): string {
+  const d = valor.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12)
+  if (!d) return ''
+  const cheio = d.padStart(3, '0')
+  const inteiros = cheio.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${inteiros},${cheio.slice(-2)}`
+}
+
+/** "1.500,00" → 1500. Texto vazio ou zerado vira 0. */
+export function moedaParaNumero(valor: string): number {
+  const d = valor.replace(/\D/g, '')
+  return d ? Number(d) / 100 : 0
+}
+
+/** 1500 → "1.500,00", para preencher o campo com um valor existente. */
+export function numeroParaMoeda(valor: number): string {
+  return mascaraMoeda(Math.round(valor * 100).toString())
+}
+
+const FORMATO_BRL = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+})
+
+/** 1500 → "R$ 1.500,00"; negativos saem com sinal. */
+export function formatarMoeda(valor: number): string {
+  return FORMATO_BRL.format(valor)
+}
+
 export function somenteDigitos(valor?: string): string | undefined {
   const d = valor?.replace(/\D/g, '')
   return d ? d : undefined
