@@ -1,0 +1,499 @@
+/* ── Módulo financeiro (RF23–RF27) ──────────────────────────────
+   Compartilhado pela tela do ADMIN e pelo financeiro do profissional. */
+
+.fin-container {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.fin-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.fin-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-brand);
+}
+
+.fin-titulo h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-text-heading);
+}
+
+.fin-titulo p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+/* ── Botões ── */
+
+.fin-btn-primario,
+.fin-btn-secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.45rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.fin-btn-primario {
+  border: none;
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.fin-btn-primario:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.fin-btn-secundario {
+  border: 1px solid var(--color-border-control);
+  background: var(--color-white);
+  color: var(--color-text-heading);
+  font-weight: 500;
+}
+
+.fin-btn-secundario:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.fin-btn-primario:disabled,
+.fin-btn-secundario:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fin-btn-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.4rem;
+  background: var(--color-white);
+  color: var(--color-text-mid);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fin-btn-icone:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.fin-btn-icone--perigo:hover {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.fin-btn-icone + .fin-btn-icone {
+  margin-left: 0.35rem;
+}
+
+/* ── Filtros ── */
+
+.fin-filtros {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-bg-surface);
+}
+
+.fin-filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fin-filtro label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fin-filtro input,
+.fin-filtro select {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: 0.45rem;
+  font-size: 0.875rem;
+  color: var(--color-text-heading);
+  background: var(--color-white);
+  min-width: 9rem;
+}
+
+/* ── Cartões de totais ── */
+
+.fin-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.85rem;
+}
+
+.fin-cartao {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-white);
+}
+
+.fin-cartao-icone {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.6rem;
+  flex-shrink: 0;
+  background: var(--color-bg-tint);
+  color: var(--color-brand);
+}
+
+.fin-cartao--entrada .fin-cartao-icone {
+  background: var(--color-success-bg);
+  color: var(--color-success-dark);
+}
+
+.fin-cartao--saida .fin-cartao-icone {
+  background: var(--color-error-bg-alt);
+  color: var(--color-error);
+}
+
+.fin-cartao-rotulo {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.fin-cartao-valor {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-cartao--saldo {
+  border-color: var(--color-brand);
+}
+.fin-cartao--negativo .fin-cartao-valor {
+  color: var(--color-error-dark);
+}
+
+/* ── Tabelas ── */
+
+.fin-painel {
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-white);
+  overflow: hidden;
+}
+
+.fin-painel-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fin-painel-titulo {
+  margin: 0;
+  padding: 0.9rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-heading);
+}
+
+.fin-painel-cabecalho .fin-painel-titulo {
+  padding: 0;
+}
+
+.fin-tabela-scroll {
+  overflow-x: auto;
+}
+
+.fin-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.fin-tabela th {
+  padding: 0.6rem 1rem;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  white-space: nowrap;
+}
+
+.fin-tabela td {
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-heading);
+  white-space: nowrap;
+}
+
+.fin-tabela tbody tr:hover {
+  background: var(--color-bg-hover);
+}
+
+.fin-col-descricao {
+  white-space: normal !important;
+  min-width: 14rem;
+}
+
+.fin-col-valor {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-col-acoes {
+  text-align: right !important;
+  width: 1%;
+}
+
+.fin-col-saldo {
+  font-weight: 600;
+}
+
+.fin-valor--entrada {
+  color: var(--color-success-deeper) !important;
+}
+.fin-valor--saida {
+  color: var(--color-error-dark) !important;
+}
+
+.fin-tag-clinica {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-bg-alt);
+  color: var(--color-brand);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.fin-linha-clinica td {
+  background: var(--color-bg-subtle);
+  font-weight: 600;
+}
+
+.fin-vazio {
+  margin: 0;
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.fin-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 0.85rem;
+}
+
+/* ── Paginação ── */
+
+.fin-paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.fin-paginacao-info {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+/* ── Formulário do lançamento ── */
+
+.fin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fin-form-linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.fin-form-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.fin-form-rotulo {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-heading);
+}
+
+.fin-form-input {
+  width: 100%;
+  border: 1px solid var(--color-border-control);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: var(--color-text-heading);
+  background: var(--color-white);
+}
+
+.fin-form-input:focus {
+  outline: none;
+  border-color: var(--color-brand);
+}
+
+.fin-form-input--valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-form-ajuda {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.fin-form-tipo {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.fin-form-tipo legend {
+  margin-bottom: 0.35rem;
+}
+
+.fin-tipo-opcao {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-mid);
+  cursor: pointer;
+}
+
+/* O rádio fica acessível ao teclado, mas o botão inteiro é o alvo visual. */
+.fin-tipo-opcao input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fin-tipo-opcao:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.fin-tipo-opcao--ENTRADA.fin-tipo-opcao--ativa {
+  border-color: var(--color-success-dark);
+  background: var(--color-success-bg);
+  color: var(--color-success-deeper);
+}
+
+.fin-tipo-opcao--SAIDA.fin-tipo-opcao--ativa {
+  border-color: var(--color-error);
+  background: var(--color-error-bg-alt);
+  color: var(--color-error-dark);
+}
+
+@media (max-width: 640px) {
+  .fin-container {
+    padding: 1rem;
+  }
+  .fin-filtros {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fin-filtro input,
+  .fin-filtro select {
+    width: 100%;
+  }
+  .fin-form-linha {
+    grid-template-columns: 1fr;
+  }
+  .fin-resumo {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Financeiro do profissional, dentro do perfil (RF27) ── */
+
+.fin-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.fin-secao-aviso {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--color-bg-tint);
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+/* ── Exportação (RF28) ── */
+
+.fin-exportacao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fin-btn-pequeno {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+}
