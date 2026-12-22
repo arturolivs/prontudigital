@@ -34,6 +34,7 @@ export default [
     },
   },
   {
-    ignores: ['node_modules/', '.next/', 'out/', 'build/'],
+    // next-env.d.ts é gerado pelo Next (e está no .gitignore).
+    ignores: ['node_modules/', '.next/', 'out/', 'build/', 'next-env.d.ts'],
   },
 ]

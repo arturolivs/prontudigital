@@ -23,11 +23,26 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#2b6cb0', // --color-brand: cor da barra de status do celular
     lang: 'pt-BR',
     icons: [
-      { src: '/icone-app/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icone-app/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      {
+        src: '/icone-app/192',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/icone-app/512',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
       // Maskable: o Android recorta no formato do launcher (círculo, gota...).
       // O desenho cabe na zona segura central, então o mesmo PNG serve.
-      { src: '/icone-app/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      {
+        src: '/icone-app/512',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
     ],
   }
 }
