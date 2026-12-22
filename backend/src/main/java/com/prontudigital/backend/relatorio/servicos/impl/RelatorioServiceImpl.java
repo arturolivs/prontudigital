@@ -1,13 +1,17 @@
 package com.prontudigital.backend.relatorio.servicos.impl;
 
 import com.prontudigital.backend.agendamento.entidades.Agendamento;
+import com.prontudigital.backend.agendamento.entidades.BloqueioHorario;
 import com.prontudigital.backend.agendamento.entidades.HorarioTrabalho;
 import com.prontudigital.backend.agendamento.enums.StatusAgendamento;
 import com.prontudigital.backend.agendamento.enums.TipoAgendamento;
 import com.prontudigital.backend.agendamento.excecoes.AgendamentoInvalidoException;
 import com.prontudigital.backend.agendamento.repositorios.AgendamentoRepository;
+import com.prontudigital.backend.agendamento.repositorios.BloqueioHorarioRepository;
 import com.prontudigital.backend.agendamento.repositorios.HorarioTrabalhoRepository;
 import com.prontudigital.backend.agendamento.seguranca.AgendamentoPermissaoPolicy;
+import com.prontudigital.backend.agendamento.utils.ExpedienteEfetivo;
+import com.prontudigital.backend.agendamento.utils.ExpedienteEfetivo.Janela;
 import com.prontudigital.backend.autenticacao.dto.UsuarioDTO;
 import com.prontudigital.backend.autenticacao.excecoes.UsuarioSemAutorizacaoException;
 import com.prontudigital.backend.autenticacao.seguranca.UsuarioContexto;
@@ -53,6 +57,7 @@ public class RelatorioServiceImpl implements RelatorioService {
 
     private final AgendamentoRepository agendamentoRepository;
     private final HorarioTrabalhoRepository horarioTrabalhoRepository;
+    private final BloqueioHorarioRepository bloqueioHorarioRepository;
     private final UsuarioService usuarioService;
     private final UsuarioContexto usuarioContexto;
     private final AgendamentoPermissaoPolicy permissaoPolicy;
@@ -192,10 +197,13 @@ public class RelatorioServiceImpl implements RelatorioService {
     // ── apuracao ─────────────────────────────────────────────────
 
     /**
-     * Horas de expediente do profissional no periodo, a partir dos horarios de
-     * trabalho do RF05. Devolve {@code null} quando o relatorio cobre a clinica
-     * inteira ou quando o profissional nao tem expediente cadastrado — nesses
-     * casos nao ha capacidade conhecida para comparar.
+     * Horas em que o profissional estava de fato disponivel no periodo: o
+     * expediente semanal (RF05) de cada dia, menos as indisponibilidades
+     * pontuais (RF11) que caem nele — ferias, folga, urgencia.
+     *
+     * <p>Devolve {@code null} quando o relatorio cobre a clinica inteira ou
+     * quando o profissional nao tem expediente cadastrado — nesses casos nao
+     * ha capacidade conhecida para comparar.
      */
     private Double horasDeExpediente(UUID profissionalUuid, LocalDate inicio, LocalDate fim) {
         if (profissionalUuid == null) {
@@ -207,17 +215,40 @@ public class RelatorioServiceImpl implements RelatorioService {
             return null;
         }
 
-        double minutos = 0;
+        List<BloqueioHorario> bloqueios = bloqueioHorarioRepository.findConflitos(
+                profissionalUuid, inicio.atStartOfDay(), fim.atTime(LocalTime.MAX));
+
+        long minutos = 0;
         for (LocalDate dia = inicio; !dia.isAfter(fim); dia = dia.plusDays(1)) {
             int diaSemana = dia.getDayOfWeek().getValue();
-            for (HorarioTrabalho janela : janelas) {
-                if (janela.getDiaSemana() == diaSemana) {
-                    minutos += Duration.between(
-                            janela.getHoraInicio(), janela.getHoraFim()).toMinutes();
-                }
+            List<Janela> expediente = janelas.stream()
+                    .filter(janela -> janela.getDiaSemana() == diaSemana)
+                    .map(janela -> new Janela(janela.getHoraInicio(), janela.getHoraFim()))
+                    .toList();
+            if (expediente.isEmpty()) {
+                continue;
             }
+            minutos += ExpedienteEfetivo.minutos(
+                    ExpedienteEfetivo.subtrair(expediente, recortarNoDia(bloqueios, dia)));
         }
         return arredondar(minutos / 60.0);
+    }
+
+    /**
+     * A parte de cada bloqueio que cai dentro do dia. Um bloqueio de ferias de
+     * duas semanas vira, em cada dia, a janela 00:00–fim-do-dia; um que comeca
+     * as 14:00 de um dia e termina as 10:00 do seguinte vira 14:00–fim no
+     * primeiro e 00:00–10:00 no segundo.
+     */
+    private List<Janela> recortarNoDia(List<BloqueioHorario> bloqueios, LocalDate dia) {
+        LocalDateTime inicioDia = dia.atStartOfDay();
+        LocalDateTime fimDia = dia.atTime(LocalTime.MAX);
+        return bloqueios.stream()
+                .filter(b -> b.getInicioEm().isBefore(fimDia) && b.getFimEm().isAfter(inicioDia))
+                .map(b -> new Janela(
+                        b.getInicioEm().isAfter(inicioDia) ? b.getInicioEm().toLocalTime() : LocalTime.MIN,
+                        b.getFimEm().isBefore(fimDia) ? b.getFimEm().toLocalTime() : LocalTime.MAX))
+                .toList();
     }
 
     private long duracaoMinutos(Agendamento a) {

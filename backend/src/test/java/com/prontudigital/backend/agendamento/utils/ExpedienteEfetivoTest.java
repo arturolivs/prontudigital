@@ -77,4 +77,11 @@ class ExpedienteEfetivoTest {
     void expedienteVazio() {
         assertTrue(ExpedienteEfetivo.cobreTudo(List.of(), List.of()));
     }
+
+    @Test
+    @DisplayName("minutos soma a duracao das janelas")
+    void minutos() {
+        assertEquals(0, ExpedienteEfetivo.minutos(List.of()));
+        assertEquals(9 * 60, ExpedienteEfetivo.minutos(List.of(janela(8, 12), janela(13, 18))));
+    }
 }

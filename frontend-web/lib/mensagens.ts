@@ -34,8 +34,6 @@ export const MENSAGENS = {
     credenciaisInvalidas: 'Usuário ou senha inválidos.',
     finalizarConsulta: 'Erro ao finalizar consulta.',
     registrarHorario: 'Erro ao registrar o horário.',
-    criarRegraRecorrente: 'Erro ao criar regra recorrente.',
-    removerRegra: 'Erro ao remover a regra.',
     removerBloqueio: 'Erro ao remover o bloqueio.',
     identificarProfissional: 'Não foi possível identificar o profissional.',
     carregarHorariosIndisponiveis: 'Erro ao carregar horários indisponíveis.',
@@ -79,14 +77,11 @@ export const MENSAGENS = {
   },
   sucesso: {
     horarioRegistrado: 'Horário registrado com sucesso!',
-    regraCriada: 'Regra recorrente criada com sucesso!',
     bloqueioRemovido: 'Bloqueio removido com sucesso!',
-    regraRemovida: 'Regra recorrente removida!',
     horarioTrabalhoCriado: 'Horário de trabalho cadastrado!',
     horarioTrabalhoRemovido: 'Horário de trabalho removido!',
     atestadoEmitido: 'Atestado emitido com sucesso!',
     atestadoRemovido: 'Atestado removido.',
-    regrasCriadas: (n: number) => `${n} regras recorrentes criadas!`,
     usuarioExcluido: 'Usuário excluído com sucesso!',
     usuarioAtualizado: 'Usuário atualizado com sucesso!',
     usuarioCriado: 'Usuário criado com sucesso!',
@@ -134,8 +129,6 @@ export const MENSAGENS = {
     periodoInvertido: 'A data final deve ser igual ou posterior à inicial.',
     diasAfastamentoObrigatorio:
       'Informe a quantidade de dias para o atestado de afastamento.',
-    diasJaComRegra:
-      'Todos os dias selecionados já possuem regras recorrentes. Selecione um novo dia para adicionar.',
     dorForaDaEscala: 'A escala de dor deve ser um número inteiro de 0 a 10.',
     medidaForaDaFaixa:
       'As medidas da ferida devem ser números entre 0 e 999,99 cm.',

@@ -10,8 +10,6 @@ import {
   Clock,
   Trash2,
   Calendar,
-  RefreshCw,
-  Repeat,
 } from 'lucide-react'
 import { RotaProtegida } from '../../components/RotaProtegida'
 import { useAuth } from '../../contexts/AuthContext'
@@ -24,12 +22,8 @@ import Layout from '@/components/Layout/Layout'
 import {
   BloqueioHorario,
   BloqueioHorarioRequisicao,
-  BloqueioRecorrente,
-  BloqueioRecorrenteRequisicao,
   TipoBloqueio,
-  DiaSemana,
   TIPO_BLOQUEIO_LABELS,
-  DIAS_SEMANA,
 } from '@/tipos/bloqueio'
 import './bloqueios.css'
 import Modal from '@/components/Modal'
@@ -89,8 +83,6 @@ const calcularDuracao = (inicio: string, fim: string) => {
   return `${horas}h ${minutos}min`
 }
 
-const formatarHora = (hora: string) => hora.slice(0, 5)
-
 /* ── tipos para o formulário ── */
 
 interface FormState {
@@ -99,16 +91,6 @@ interface FormState {
   tipo: TipoBloqueio
   motivo: string
 }
-
-interface FormRecorrenteState {
-  diasSemana: DiaSemana[]
-  horaInicio: string
-  horaFim: string
-  tipo: TipoBloqueio
-  motivo: string
-}
-
-type ModoModal = 'UNICO' | 'RECORRENTE'
 
 const TIPOS: { valor: TipoBloqueio; icone: React.ElementType }[] = [
   { valor: 'INDISPONIVEL', icone: Ban },
@@ -127,11 +109,9 @@ export default function BloqueiosPage() {
 
   const [profissionalUuid, setProfissionalUuid] = useState<string | null>(null)
   const [bloqueios, setBloqueios] = useState<BloqueioHorario[]>([])
-  const [recorrentes, setRecorrentes] = useState<BloqueioRecorrente[]>([])
   const [loading, setLoading] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
-  const [modoModal, setModoModal] = useState<ModoModal>('UNICO')
   const [filtroRapido, setFiltroRapido] = useState<FiltroRapido>('MES')
   const [filtroTipo, setFiltroTipo] = useState<TipoBloqueio | ''>('')
   const [dataInicio, setDataInicio] = useState(inicioDoMes)
@@ -146,14 +126,6 @@ export default function BloqueiosPage() {
   const [form, setForm] = useState<FormState>({
     inicioEm: '',
     fimEm: '',
-    tipo: 'INDISPONIVEL',
-    motivo: '',
-  })
-
-  const [formRecorrente, setFormRecorrente] = useState<FormRecorrenteState>({
-    diasSemana: [],
-    horaInicio: '08:00',
-    horaFim: '18:00',
     tipo: 'INDISPONIVEL',
     motivo: '',
   })
@@ -181,12 +153,17 @@ export default function BloqueiosPage() {
     if (!profissionalUuid) return
     setLoading(true)
     try {
-      const [dados, regrasDados] = await Promise.all([
-        bloqueioAPI.listar(profissionalUuid, dataInicio, dataFim),
-        bloqueioAPI.listarRecorrentes(profissionalUuid),
-      ])
-      setBloqueios(dados)
-      setRecorrentes(regrasDados)
+      const dados = await bloqueioAPI.listar(
+        profissionalUuid,
+        dataInicio,
+        dataFim,
+      )
+      // O endpoint devolve também os agendamentos ocupados do período (sem
+      // id, motivo "Horário reservado"), para a tela pública de agendamento
+      // saber o que está tomado. Aqui só interessam as indisponibilidades
+      // cadastradas — consulta marcada não é indisponibilidade e não se
+      // remove por esta tela.
+      setBloqueios(dados.filter(b => b.id != null))
     } catch {
       exibirNotificacao(
         MENSAGENS.erro.carregarHorariosIndisponiveis,
@@ -271,107 +248,24 @@ export default function BloqueiosPage() {
     }
   }
 
-  /* ── criar bloqueio recorrente ── */
-  const handleSubmitRecorrente = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!profissionalUuid) {
-      exibirNotificacao(MENSAGENS.erro.identificarProfissional, 'error', 6000)
-      return
-    }
-    if (formRecorrente.diasSemana.length === 0) {
-      exibirNotificacao(MENSAGENS.validacao.selecioneDiaSemana, 'error', 6000)
-      return
-    }
-    if (formRecorrente.horaFim <= formRecorrente.horaInicio) {
-      exibirNotificacao(
-        MENSAGENS.validacao.horarioTerminoInvalido,
-        'error',
-        6000,
-      )
-      return
-    }
-
-    const diasJaRegistrados = new Set(recorrentes.map(r => r.diaSemana))
-    const diasNovos = formRecorrente.diasSemana.filter(
-      d => !diasJaRegistrados.has(d),
-    )
-
-    if (diasNovos.length === 0) {
-      exibirNotificacao(MENSAGENS.validacao.diasJaComRegra, 'error', 6000)
-      return
-    }
-
-    setSalvando(true)
-    try {
-      const novasRegras: BloqueioRecorrente[] = []
-      for (const dia of diasNovos) {
-        const requisicao: BloqueioRecorrenteRequisicao = {
-          profissionalUuid,
-          diaSemana: dia,
-          horaInicio: formRecorrente.horaInicio + ':00',
-          horaFim: formRecorrente.horaFim + ':00',
-          tipo: formRecorrente.tipo,
-          motivo: formRecorrente.motivo.trim() || undefined,
-        }
-        const criada = await bloqueioAPI.criarRecorrente(requisicao)
-        novasRegras.push(criada)
-      }
-      setRecorrentes(prev => [...prev, ...novasRegras])
-      fecharModal()
-      exibirNotificacao(
-        novasRegras.length === 1
-          ? MENSAGENS.sucesso.regraCriada
-          : MENSAGENS.sucesso.regrasCriadas(novasRegras.length),
-        'success',
-        4000,
-      )
-    } catch (err: any) {
-      exibirNotificacao(
-        mensagemErro(err, MENSAGENS.erro.criarRegraRecorrente),
-        'error',
-        6000,
-      )
-    } finally {
-      setSalvando(false)
-    }
-  }
-
-  /* ── excluir bloqueio único ── */
-  const handleExcluir = async (bloqueio: BloqueioHorario) => {
+  /* ── excluir indisponibilidade ── */
+  const handleExcluir = (bloqueio: BloqueioHorario) => {
     if (bloqueio.profissionalUuid !== profissionalUuid) return
 
-    if (!confirm('Tem certeza que deseja remover este bloqueio?')) return
-    try {
-      await bloqueioAPI.remover(bloqueio.id)
-      setBloqueios(prev => prev.filter(b => b.uuid !== bloqueio.uuid))
-      exibirNotificacao(MENSAGENS.sucesso.bloqueioRemovido, 'success', 4000)
-    } catch (err: any) {
-      exibirNotificacao(
-        mensagemErro(err, MENSAGENS.erro.removerBloqueio),
-        'error',
-        6000,
-      )
-    }
-  }
-
-  /* ── excluir regra recorrente ── */
-  const handleExcluirRecorrente = (regra: BloqueioRecorrente) => {
-    const diaLabel = DIAS_SEMANA.find(d => d.valor === regra.diaSemana)?.label
-
     setConfirmacao({
-      mensagem: `Remover regra recorrente de ${diaLabel}? Todos os bloqueios futuros desse dia serão cancelados.`,
-      titulo: 'Remover regra recorrente',
-      textoBotao: 'Remover Regra',
+      mensagem:
+        'Remover esta indisponibilidade? O horário volta a ficar livre para agendamento.',
+      titulo: 'Remover indisponibilidade',
+      textoBotao: 'Remover',
       acao: async () => {
         setConfirmacao(null)
         try {
-          await bloqueioAPI.removerRecorrente(regra.id)
-          setRecorrentes(prev => prev.filter(r => r.uuid !== regra.uuid))
-          exibirNotificacao(MENSAGENS.sucesso.regraRemovida, 'success', 4000)
+          await bloqueioAPI.remover(bloqueio.id)
+          setBloqueios(prev => prev.filter(b => b.uuid !== bloqueio.uuid))
+          exibirNotificacao(MENSAGENS.sucesso.bloqueioRemovido, 'success', 4000)
         } catch (err: any) {
           exibirNotificacao(
-            mensagemErro(err, MENSAGENS.erro.removerRegra),
+            mensagemErro(err, MENSAGENS.erro.removerBloqueio),
             'error',
             6000,
           )
@@ -393,14 +287,6 @@ export default function BloqueiosPage() {
       tipo: 'INDISPONIVEL',
       motivo: '',
     })
-    setFormRecorrente({
-      diasSemana: [...new Set(recorrentes.map(r => r.diaSemana))],
-      horaInicio: '08:00',
-      horaFim: '18:00',
-      tipo: 'INDISPONIVEL',
-      motivo: '',
-    })
-    setModoModal('UNICO')
     setModalAberto(true)
   }
 
@@ -408,23 +294,14 @@ export default function BloqueiosPage() {
     setModalAberto(false)
   }
 
-  const toggleDia = (dia: DiaSemana) => {
-    setFormRecorrente(f => ({
-      ...f,
-      diasSemana: f.diasSemana.includes(dia)
-        ? f.diasSemana.filter(d => d !== dia)
-        : [...f.diasSemana, dia],
-    }))
-  }
-
   /* ── lista filtrada ── */
-  const bloqueiosFiltrados = (
-    filtroTipo ? bloqueios.filter(b => b.tipo === filtroTipo) : bloqueios
-  ).filter(b => !b.recorrenteUuid)
+  const bloqueiosFiltrados = filtroTipo
+    ? bloqueios.filter(b => b.tipo === filtroTipo)
+    : bloqueios
 
   /* ── contagens por tipo ── */
   const contagens = (tipo: TipoBloqueio) =>
-    bloqueios.filter(b => b.tipo === tipo && !b.recorrenteUuid).length
+    bloqueios.filter(b => b.tipo === tipo).length
 
   return (
     <Layout perfil="ROLE_PROFISSIONAL">
@@ -433,13 +310,16 @@ export default function BloqueiosPage() {
           {/* ── Header ── */}
           <div className="bloqueios-header">
             <div className="bloqueios-header-texto">
-              <h1>Horários Indisponíveis</h1>
-              <p>Registre e gerencie seus períodos de indisponibilidade</p>
+              <h1>Minha disponibilidade</h1>
+              <p>
+                Seu expediente semanal e as indisponibilidades com data (férias,
+                folgas, urgências)
+              </p>
             </div>
             <button
               className="btn-novo-bloqueio"
               onClick={abrirModal}
-              title="Registrar Bloqueio"
+              title="Registrar indisponibilidade"
             >
               <Plus
                 size={20}
@@ -447,9 +327,21 @@ export default function BloqueiosPage() {
                 className="btn-novo-bloqueio-icon"
               />
               <span className="btn-novo-bloqueio-label">
-                Registrar Bloqueio
+                Registrar indisponibilidade
               </span>
             </button>
+          </div>
+
+          {/* ── Horários de trabalho (RF05) ── */}
+          <HorariosTrabalho profissionalUuid={profissionalUuid} />
+
+          {/* ── Indisponibilidades (RF11) ── */}
+          <div className="indisponibilidades-titulo">
+            <h2>Indisponibilidades</h2>
+            <p>
+              Exceções com data ao expediente acima. Intervalos que se repetem
+              toda semana, como o almoço, ficam no horário de trabalho.
+            </p>
           </div>
 
           {/* ── Resumo por tipo ── */}
@@ -476,59 +368,6 @@ export default function BloqueiosPage() {
               </div>
             ))}
           </div>
-
-          {/* ── Horários de trabalho (RF05) ── */}
-          <HorariosTrabalho profissionalUuid={profissionalUuid} />
-
-          {/* ── Regras Recorrentes ── */}
-          {recorrentes.length > 0 && (
-            <div className="recorrentes-secao">
-              <div className="recorrentes-titulo">
-                <Repeat size={15} strokeWidth={2} />
-                Regras recorrentes
-              </div>
-              <div className="recorrentes-lista">
-                {recorrentes.map((regra, i) => {
-                  const diaInfo = DIAS_SEMANA.find(
-                    d => d.valor === regra.diaSemana,
-                  )
-                  const tipoInfo = TIPOS.find(t => t.valor === regra.tipo)
-                  const TipoIcone = tipoInfo?.icone
-                  return (
-                    <div
-                      key={regra.uuid ?? regra.id ?? i}
-                      className={`recorrente-item recorrente-item--${regra.tipo}`}
-                    >
-                      <span
-                        className={`bloqueio-tipo-badge badge--${regra.tipo}`}
-                      >
-                        {TipoIcone && <TipoIcone size={12} strokeWidth={2} />}
-                        {TIPO_BLOQUEIO_LABELS[regra.tipo]}
-                      </span>
-                      <span className="recorrente-dia">{diaInfo?.label}</span>
-                      <span className="recorrente-horario">
-                        <Clock size={11} strokeWidth={2} />
-                        {formatarHora(regra.horaInicio)} →{' '}
-                        {formatarHora(regra.horaFim)}
-                      </span>
-                      {regra.motivo && (
-                        <span className="recorrente-motivo">
-                          "{regra.motivo}"
-                        </span>
-                      )}
-                      <button
-                        className="btn-excluir-bloqueio"
-                        onClick={() => handleExcluirRecorrente(regra)}
-                        title="Remover regra recorrente"
-                      >
-                        <Trash2 size={15} strokeWidth={1.75} />
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
 
           {/* ── Filtros ── */}
           <div className="bloqueios-filtros">
@@ -603,11 +442,11 @@ export default function BloqueiosPage() {
               <div className="bloqueios-vazio-icone">
                 <Calendar size={32} strokeWidth={1.5} />
               </div>
-              <h3>Nenhum bloqueio encontrado</h3>
+              <h3>Nenhuma indisponibilidade no período</h3>
               <p>
                 {filtroTipo
-                  ? `Não há bloqueios do tipo "${TIPO_BLOQUEIO_LABELS[filtroTipo]}" no período selecionado.`
-                  : 'Você não tem horários indisponíveis registrados para o período selecionado.'}
+                  ? `Não há indisponibilidades do tipo "${TIPO_BLOQUEIO_LABELS[filtroTipo]}" no período selecionado.`
+                  : 'Você não registrou férias, folgas ou outras indisponibilidades neste período.'}
               </p>
             </div>
           ) : (
@@ -665,7 +504,7 @@ export default function BloqueiosPage() {
                       <button
                         className="btn-excluir-bloqueio"
                         onClick={() => handleExcluir(bloqueio)}
-                        title="Remover bloqueio"
+                        title="Remover indisponibilidade"
                       >
                         <Trash2 size={16} strokeWidth={1.75} />
                       </button>
@@ -693,279 +532,113 @@ export default function BloqueiosPage() {
           <Modal
             titulo={
               <>
-                <Ban size={18} strokeWidth={2} /> Registrar Bloqueio
+                <Ban size={18} strokeWidth={2} /> Registrar indisponibilidade
               </>
             }
             onClose={fecharModal}
             semPaddingCorpo
           >
-            {/* ── Toggle único / recorrente ── */}
-            <div className="modo-toggle">
-              <button
-                type="button"
-                className={`modo-btn${modoModal === 'UNICO' ? ' ativo' : ''}`}
-                onClick={() => {
-                  setModoModal('UNICO')
-                }}
-              >
-                <Calendar size={14} strokeWidth={2} />
-                Data específica
-              </button>
-              <button
-                type="button"
-                className={`modo-btn${modoModal === 'RECORRENTE' ? ' ativo' : ''}`}
-                onClick={() => {
-                  setModoModal('RECORRENTE')
-                }}
-              >
-                <RefreshCw size={14} strokeWidth={2} />
-                Dia da semana
-              </button>
-            </div>
+            <form onSubmit={handleSubmitUnico}>
+              <div className="modal-corpo">
+                <div className="campo-linha">
+                  <div className="campo">
+                    <label>Início</label>
+                    <CampoValidado>
+                      <input
+                        type="datetime-local"
+                        className="campo-input"
+                        value={form.inicioEm}
+                        onChange={e =>
+                          setForm(f => ({ ...f, inicioEm: e.target.value }))
+                        }
+                        required
+                      />
+                    </CampoValidado>
+                  </div>
+                  <div className="campo">
+                    <label>Término</label>
+                    <CampoValidado
+                      mensagens={{
+                        rangeUnderflow:
+                          MENSAGENS.validacao.horarioTerminoInvalido,
+                      }}
+                    >
+                      <input
+                        type="datetime-local"
+                        className="campo-input"
+                        value={form.fimEm}
+                        min={form.inicioEm}
+                        onChange={e =>
+                          setForm(f => ({ ...f, fimEm: e.target.value }))
+                        }
+                        required
+                      />
+                    </CampoValidado>
+                  </div>
+                </div>
 
-            {/* ── Formulário único ── */}
-            {modoModal === 'UNICO' && (
-              <form onSubmit={handleSubmitUnico}>
-                <div className="modal-corpo">
-                  <div className="campo-linha">
-                    <div className="campo">
-                      <label>Início</label>
-                      <CampoValidado>
-                        <input
-                          type="datetime-local"
-                          className="campo-input"
-                          value={form.inicioEm}
-                          onChange={e =>
-                            setForm(f => ({ ...f, inicioEm: e.target.value }))
-                          }
-                          required
-                        />
-                      </CampoValidado>
-                    </div>
-                    <div className="campo">
-                      <label>Término</label>
-                      <CampoValidado
-                        mensagens={{
-                          rangeUnderflow:
-                            MENSAGENS.validacao.horarioTerminoInvalido,
-                        }}
+                <div className="campo">
+                  <label>Tipo</label>
+                  <div className="tipo-opcoes">
+                    {TIPOS.map(({ valor, icone: Icone }) => (
+                      <div
+                        key={valor}
+                        className={`tipo-opcao tipo-opcao--${valor}`}
                       >
                         <input
-                          type="datetime-local"
-                          className="campo-input"
-                          value={form.fimEm}
-                          min={form.inicioEm}
-                          onChange={e =>
-                            setForm(f => ({ ...f, fimEm: e.target.value }))
-                          }
-                          required
+                          type="radio"
+                          id={`tipo-${valor}`}
+                          name="tipo"
+                          value={valor}
+                          checked={form.tipo === valor}
+                          onChange={() => setForm(f => ({ ...f, tipo: valor }))}
                         />
-                      </CampoValidado>
-                    </div>
-                  </div>
-
-                  <div className="campo">
-                    <label>Tipo de bloqueio</label>
-                    <div className="tipo-opcoes">
-                      {TIPOS.map(({ valor, icone: Icone }) => (
-                        <div
-                          key={valor}
-                          className={`tipo-opcao tipo-opcao--${valor}`}
+                        <label
+                          htmlFor={`tipo-${valor}`}
+                          className="tipo-opcao-label"
                         >
-                          <input
-                            type="radio"
-                            id={`tipo-${valor}`}
-                            name="tipo"
-                            value={valor}
-                            checked={form.tipo === valor}
-                            onChange={() =>
-                              setForm(f => ({ ...f, tipo: valor }))
-                            }
-                          />
-                          <label
-                            htmlFor={`tipo-${valor}`}
-                            className="tipo-opcao-label"
-                          >
-                            <span className={`tipo-dot tipo-dot--${valor}`} />
-                            <Icone size={14} strokeWidth={2} />
-                            {TIPO_BLOQUEIO_LABELS[valor]}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="campo">
-                    <label>
-                      Motivo <span>(opcional)</span>
-                    </label>
-                    <textarea
-                      className="campo-textarea"
-                      placeholder="Descreva o motivo da indisponibilidade…"
-                      value={form.motivo}
-                      onChange={e =>
-                        setForm(f => ({ ...f, motivo: e.target.value }))
-                      }
-                      maxLength={255}
-                    />
+                          <span className={`tipo-dot tipo-dot--${valor}`} />
+                          <Icone size={14} strokeWidth={2} />
+                          {TIPO_BLOQUEIO_LABELS[valor]}
+                        </label>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                <div className="modal-rodape">
-                  <button
-                    type="button"
-                    className="btn-cancelar"
-                    onClick={fecharModal}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-salvar"
-                    disabled={salvando}
-                  >
-                    {salvando ? 'Salvando…' : 'Registrar Bloqueio'}
-                  </button>
+                <div className="campo">
+                  <label>
+                    Motivo <span>(opcional)</span>
+                  </label>
+                  <textarea
+                    className="campo-textarea"
+                    placeholder="Descreva o motivo da indisponibilidade…"
+                    value={form.motivo}
+                    onChange={e =>
+                      setForm(f => ({ ...f, motivo: e.target.value }))
+                    }
+                    maxLength={255}
+                  />
                 </div>
-              </form>
-            )}
+              </div>
 
-            {/* ── Formulário recorrente ── */}
-            {modoModal === 'RECORRENTE' && (
-              <form onSubmit={handleSubmitRecorrente}>
-                <div className="modal-corpo">
-                  <div className="campo">
-                    <label>Dias da semana</label>
-                    <div className="dias-semana-selector">
-                      {DIAS_SEMANA.map(({ valor, abrev, label }) => (
-                        <button
-                          key={valor}
-                          type="button"
-                          className={`dia-btn${formRecorrente.diasSemana.includes(valor) ? ' selecionado' : ''}`}
-                          onClick={() => toggleDia(valor)}
-                          title={label}
-                        >
-                          {abrev}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="campo-linha">
-                    <div className="campo">
-                      <label>Horário início</label>
-                      <CampoValidado>
-                        <input
-                          type="time"
-                          className="campo-input"
-                          value={formRecorrente.horaInicio}
-                          onChange={e =>
-                            setFormRecorrente(f => ({
-                              ...f,
-                              horaInicio: e.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </CampoValidado>
-                    </div>
-                    <div className="campo">
-                      <label>Horário fim</label>
-                      <CampoValidado
-                        mensagens={{
-                          rangeUnderflow:
-                            MENSAGENS.validacao.horarioTerminoInvalido,
-                        }}
-                      >
-                        <input
-                          type="time"
-                          className="campo-input"
-                          value={formRecorrente.horaFim}
-                          min={formRecorrente.horaInicio}
-                          onChange={e =>
-                            setFormRecorrente(f => ({
-                              ...f,
-                              horaFim: e.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </CampoValidado>
-                    </div>
-                  </div>
-
-                  <div className="campo">
-                    <label>Tipo de bloqueio</label>
-                    <div className="tipo-opcoes">
-                      {TIPOS.map(({ valor, icone: Icone }) => (
-                        <div
-                          key={valor}
-                          className={`tipo-opcao tipo-opcao--${valor}`}
-                        >
-                          <input
-                            type="radio"
-                            id={`rec-tipo-${valor}`}
-                            name="rec-tipo"
-                            value={valor}
-                            checked={formRecorrente.tipo === valor}
-                            onChange={() =>
-                              setFormRecorrente(f => ({ ...f, tipo: valor }))
-                            }
-                          />
-                          <label
-                            htmlFor={`rec-tipo-${valor}`}
-                            className="tipo-opcao-label"
-                          >
-                            <span className={`tipo-dot tipo-dot--${valor}`} />
-                            <Icone size={14} strokeWidth={2} />
-                            {TIPO_BLOQUEIO_LABELS[valor]}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="campo">
-                    <label>
-                      Motivo <span>(opcional)</span>
-                    </label>
-                    <textarea
-                      className="campo-textarea"
-                      placeholder="Ex.: Fechado aos sábados…"
-                      value={formRecorrente.motivo}
-                      onChange={e =>
-                        setFormRecorrente(f => ({
-                          ...f,
-                          motivo: e.target.value,
-                        }))
-                      }
-                      maxLength={255}
-                    />
-                  </div>
-                </div>
-
-                <div className="modal-rodape">
-                  <button
-                    type="button"
-                    className="btn-cancelar"
-                    onClick={fecharModal}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-salvar"
-                    disabled={salvando}
-                  >
-                    {salvando
-                      ? 'Salvando…'
-                      : formRecorrente.diasSemana.length > 1
-                        ? `Criar ${formRecorrente.diasSemana.length} regras`
-                        : 'Criar Regra Recorrente'}
-                  </button>
-                </div>
-              </form>
-            )}
+              <div className="modal-rodape">
+                <button
+                  type="button"
+                  className="btn-cancelar"
+                  onClick={fecharModal}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn-salvar"
+                  disabled={salvando}
+                >
+                  {salvando ? 'Salvando…' : 'Registrar'}
+                </button>
+              </div>
+            </form>
           </Modal>
         )}
       </RotaProtegida>

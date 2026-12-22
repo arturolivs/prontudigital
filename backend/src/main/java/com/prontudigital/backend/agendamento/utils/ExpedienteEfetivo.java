@@ -1,24 +1,23 @@
 package com.prontudigital.backend.agendamento.utils;
 
+import java.time.Duration;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Subtracao das janelas de bloqueio do expediente de um dia da semana.
+ * Subtracao de intervalos dentro de um dia: o que sobra do expediente depois de
+ * descontar as indisponibilidades.
  *
- * <p>Expediente ({@code horarios_trabalho}) e bloqueio recorrente
- * ({@code bloqueios_recorrentes}) sao cadastrados por telas diferentes e nenhuma
- * das duas enxergava a outra, o que permitia gravar um par que se autoanula —
- * expediente de sabado 08:00-18:00 com folga recorrente de sabado 08:00-18:00.
- * A configuracao nao quebrava o agendamento (o bloqueio vence, porque as duas
- * regras sao aplicadas em AND), mas deixava o sabado inteiro inagendavel
- * enquanto a tela continuava anunciando que havia expediente.
+ * <p>Usado pelo relatorio de ocupacao (RF20) para medir a capacidade real da
+ * agenda: as horas de expediente do periodo menos as indisponibilidades
+ * pontuais (ferias, folga, urgencia) que caem dentro dele. Sem o desconto,
+ * duas semanas de ferias contavam como horas disponiveis e derrubavam a taxa
+ * de ocupacao.
  *
- * <p>Sobreposicao parcial e legitima e continua permitida: o almoco das 12:00 as
- * 13:00 dentro do expediente das 08:00 as 18:00 e justamente o caso de uso do
- * bloqueio recorrente. O que se recusa e a cobertura total, quando nao sobra
- * nenhuma janela util no dia.
+ * <p>Nasceu para reconciliar o expediente com o antigo bloqueio recorrente
+ * semanal, que descrevia a mesma semana-padrao pelo lado oposto. A V28
+ * converteu aquelas regras em janelas de expediente com esta mesma conta.
  */
 public final class ExpedienteEfetivo {
 
@@ -30,8 +29,8 @@ public final class ExpedienteEfetivo {
      *
      * <p>Meio-aberto porque um bloqueio que termina 12:00 nao colide com um
      * expediente que comeca 12:00 — e a mesma convencao que
-     * {@code AgendamentoServiceImpl.validarBloqueioRecorrente} usa ao comparar
-     * o agendamento com as regras.
+     * {@code AgendamentoServiceImpl} usa ao comparar o agendamento com os
+     * bloqueios.
      */
     public record Janela(LocalTime inicio, LocalTime fim) {
     }
@@ -53,6 +52,15 @@ public final class ExpedienteEfetivo {
     /** Verdadeiro quando os bloqueios nao deixam nenhum minuto util no expediente. */
     public static boolean cobreTudo(List<Janela> expediente, List<Janela> bloqueios) {
         return subtrair(expediente, bloqueios).isEmpty();
+    }
+
+    /** Soma das duracoes, em minutos. */
+    public static long minutos(List<Janela> janelas) {
+        long total = 0;
+        for (Janela janela : janelas) {
+            total += Duration.between(janela.inicio(), janela.fim()).toMinutes();
+        }
+        return total;
     }
 
     /**

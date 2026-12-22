@@ -1,17 +1,12 @@
 package com.prontudigital.backend.agendamento.servicos.impl;
 
 import com.prontudigital.backend.agendamento.dto.BloqueioHorarioDTO;
-import com.prontudigital.backend.agendamento.dto.BloqueioRecorrenteDTO;
 import com.prontudigital.backend.agendamento.entidades.BloqueioHorario;
-import com.prontudigital.backend.agendamento.entidades.BloqueioRecorrente;
-import com.prontudigital.backend.agendamento.entidades.HorarioTrabalho;
 import com.prontudigital.backend.agendamento.enums.TipoBloqueio;
 import com.prontudigital.backend.agendamento.excecoes.AgendamentoInvalidoException;
 import com.prontudigital.backend.agendamento.excecoes.AgendamentoNaoEncontradoException;
 import com.prontudigital.backend.agendamento.repositorios.AgendamentoRepository;
 import com.prontudigital.backend.agendamento.repositorios.BloqueioHorarioRepository;
-import com.prontudigital.backend.agendamento.repositorios.BloqueioRecorrenteRepository;
-import com.prontudigital.backend.agendamento.repositorios.HorarioTrabalhoRepository;
 import com.prontudigital.backend.agendamento.seguranca.AgendamentoPermissaoPolicy;
 import com.prontudigital.backend.autenticacao.excecoes.UsuarioSemAutorizacaoException;
 import com.prontudigital.backend.autenticacao.seguranca.UsuarioContexto;
@@ -40,8 +35,6 @@ import static org.mockito.Mockito.*;
 class BloqueioHorarioServiceImplTest {
 
     @Mock private BloqueioHorarioRepository repository;
-    @Mock private BloqueioRecorrenteRepository recorrenteRepository;
-    @Mock private HorarioTrabalhoRepository horarioTrabalhoRepository;
     @Mock private AgendamentoRepository agendamentoRepository;
     @Mock private UsuarioContexto usuarioContexto;
 
@@ -52,7 +45,7 @@ class BloqueioHorarioServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new BloqueioHorarioServiceImpl(
-                repository, recorrenteRepository, horarioTrabalhoRepository,
+                repository,
                 agendamentoRepository, usuarioContexto, permissaoPolicy);
     }
 
@@ -118,7 +111,7 @@ class BloqueioHorarioServiceImplTest {
             BloqueioHorarioDTO request = new BloqueioHorarioDTO(
                     null, null, PROFISSIONAL_UUID,
                     FIM, INICIO,
-                    "Ferias", null, null);
+                    "Ferias", null);
 
             when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
 
@@ -221,287 +214,22 @@ class BloqueioHorarioServiceImplTest {
         }
 
         @Test
-        @DisplayName("inclui agendamentos ocupados e expande a regra recorrente no dia que casa")
-        void deveIncluirOcupadosEExpandirRecorrente() {
+        @DisplayName("inclui os agendamentos ocupados junto com os bloqueios")
+        void deveIncluirOcupados() {
             LocalDate dia = LocalDate.of(2026, 6, 1);
 
             when(repository.findConflitos(eq(PROFISSIONAL_UUID), any(), any()))
                     .thenReturn(List.of(bloqueioSalvo()));
             when(agendamentoRepository.findOcupadosPorProfissional(eq(PROFISSIONAL_UUID), any(), any()))
                     .thenReturn(List.of(agendamentoAgendado()));
-            // Regra no mesmo dia da semana do periodo (1 dia) => expande exatamente 1 ocorrencia.
-            when(recorrenteRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regraRecorrente(dia.getDayOfWeek().getValue())));
 
             List<BloqueioHorarioDTO> resultado =
                     service.listarPorProfissional(PROFISSIONAL_UUID, dia, dia);
 
-            // 1 bloqueio + 1 agendamento ocupado + 1 recorrente expandido
-            assertEquals(3, resultado.size());
-            assertTrue(resultado.stream().anyMatch(b -> "Horário reservado".equals(b.motivo())
-                    || b.tipo() == TipoBloqueio.INDISPONIVEL));
-        }
-
-        @Test
-        @DisplayName("nao expande a regra recorrente quando o dia da semana nao casa")
-        void naoExpandeRecorrenteForaDoDia() {
-            LocalDate dia = LocalDate.of(2026, 6, 1);
-            int outroDia = (dia.getDayOfWeek().getValue() % 7) + 1; // dia da semana diferente
-
-            when(repository.findConflitos(any(), any(), any())).thenReturn(List.of());
-            when(agendamentoRepository.findOcupadosPorProfissional(any(), any(), any()))
-                    .thenReturn(List.of());
-            when(recorrenteRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regraRecorrente(outroDia)));
-
-            List<BloqueioHorarioDTO> resultado =
-                    service.listarPorProfissional(PROFISSIONAL_UUID, dia, dia);
-
-            assertTrue(resultado.isEmpty());
-        }
-    }
-
-    // =========================================================
-    // criarRecorrente()
-    // =========================================================
-    @Nested
-    @DisplayName("criarRecorrente()")
-    class CriarRecorrente {
-
-        @Test
-        @DisplayName("profissional cria regra na propria agenda com sucesso")
-        void deveCriarComSucesso() {
-            BloqueioRecorrenteDTO request = requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(12, 0), LocalTime.of(13, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(recorrenteRepository.save(any())).thenReturn(regraRecorrente(1));
-
-            BloqueioRecorrenteDTO resultado = service.criarRecorrente(request);
-
-            assertNotNull(resultado);
-            assertEquals(PROFISSIONAL_UUID, resultado.profissionalUuid());
-            verify(recorrenteRepository).save(any(BloqueioRecorrente.class));
-        }
-
-        @Test
-        @DisplayName("admin pode criar regra para qualquer profissional")
-        void adminPodeCriarParaQualquer() {
-            BloqueioRecorrenteDTO request = requestRecorrente(OUTRO_PROFISSIONAL_UUID, LocalTime.of(12, 0), LocalTime.of(13, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
-            when(recorrenteRepository.save(any())).thenReturn(regraRecorrente(1));
-
-            assertDoesNotThrow(() -> service.criarRecorrente(request));
-            verify(recorrenteRepository).save(any());
-        }
-
-        @Test
-        @DisplayName("profissional nao pode criar regra na agenda de outro")
-        void profissionalNaoPodeCriarParaOutro() {
-            BloqueioRecorrenteDTO request = requestRecorrente(OUTRO_PROFISSIONAL_UUID, LocalTime.of(12, 0), LocalTime.of(13, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-
-            assertThrows(UsuarioSemAutorizacaoException.class, () -> service.criarRecorrente(request));
-            verify(recorrenteRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("paciente nao pode criar regra recorrente")
-        void pacienteNaoPodeCriar() {
-            BloqueioRecorrenteDTO request = requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(12, 0), LocalTime.of(13, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
-
-            assertThrows(UsuarioSemAutorizacaoException.class, () -> service.criarRecorrente(request));
-            verify(recorrenteRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("rejeita regra com hora fim anterior ou igual a hora inicio")
-        void deveRejeitarHoraFimAntesDoInicio() {
-            BloqueioRecorrenteDTO request = requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(13, 0), LocalTime.of(12, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-
-            assertThrows(AgendamentoInvalidoException.class, () -> service.criarRecorrente(request));
-            verify(recorrenteRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("rejeita regra que cobre todo o expediente do dia")
-        void deveRejeitarRegraQueAnulaExpediente() {
-            BloqueioRecorrenteDTO request =
-                    requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(8, 0), LocalTime.of(18, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(horarioTrabalhoRepository.findByProfissionalUuidAndDiaSemanaAndAtivoTrue(
-                    PROFISSIONAL_UUID, 1))
-                    .thenReturn(List.of(expediente(LocalTime.of(8, 0), LocalTime.of(18, 0))));
-
-            assertThrows(AgendamentoInvalidoException.class, () -> service.criarRecorrente(request));
-            verify(recorrenteRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("aceita regra que cobre so parte do expediente")
-        void deveAceitarRegraParcial() {
-            BloqueioRecorrenteDTO request =
-                    requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(12, 0), LocalTime.of(13, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(horarioTrabalhoRepository.findByProfissionalUuidAndDiaSemanaAndAtivoTrue(
-                    PROFISSIONAL_UUID, 1))
-                    .thenReturn(List.of(expediente(LocalTime.of(8, 0), LocalTime.of(18, 0))));
-            when(recorrenteRepository.save(any())).thenReturn(regraRecorrente(1));
-
-            assertDoesNotThrow(() -> service.criarRecorrente(request));
-            verify(recorrenteRepository).save(any());
-        }
-
-        @Test
-        @DisplayName("rejeita regra que zera o dia somada as regras ja existentes")
-        void deveRejeitarQuandoSomaDasRegrasAnulaExpediente() {
-            BloqueioRecorrenteDTO request =
-                    requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(13, 0), LocalTime.of(18, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(horarioTrabalhoRepository.findByProfissionalUuidAndDiaSemanaAndAtivoTrue(
-                    PROFISSIONAL_UUID, 1))
-                    .thenReturn(List.of(expediente(LocalTime.of(8, 0), LocalTime.of(18, 0))));
-            when(recorrenteRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regraRecorrenteEm(1, LocalTime.of(8, 0), LocalTime.of(13, 0))));
-
-            assertThrows(AgendamentoInvalidoException.class, () -> service.criarRecorrente(request));
-            verify(recorrenteRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("aceita regra em dia sem expediente cadastrado")
-        void deveAceitarDiaSemExpediente() {
-            BloqueioRecorrenteDTO request =
-                    requestRecorrente(PROFISSIONAL_UUID, LocalTime.of(8, 0), LocalTime.of(18, 0));
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(horarioTrabalhoRepository.findByProfissionalUuidAndDiaSemanaAndAtivoTrue(
-                    PROFISSIONAL_UUID, 1)).thenReturn(List.of());
-            when(recorrenteRepository.save(any())).thenReturn(regraRecorrente(1));
-
-            assertDoesNotThrow(() -> service.criarRecorrente(request));
-            verify(recorrenteRepository).save(any());
-        }
-    }
-
-    // =========================================================
-    // removerRecorrente()
-    // =========================================================
-    @Nested
-    @DisplayName("removerRecorrente()")
-    class RemoverRecorrente {
-
-        @Test
-        @DisplayName("profissional remove propria regra com sucesso")
-        void deveRemoverComSucesso() {
-            BloqueioRecorrente regra = regraRecorrente(1);
-
-            when(recorrenteRepository.findById(1L)).thenReturn(Optional.of(regra));
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-
-            service.removerRecorrente(1L);
-
-            verify(recorrenteRepository).delete(regra);
-        }
-
-        @Test
-        @DisplayName("admin pode remover qualquer regra")
-        void adminPodeRemoverQualquer() {
-            BloqueioRecorrente regra = regraRecorrente(1);
-            regra.setProfissionalUuid(OUTRO_PROFISSIONAL_UUID);
-
-            when(recorrenteRepository.findById(1L)).thenReturn(Optional.of(regra));
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
-
-            assertDoesNotThrow(() -> service.removerRecorrente(1L));
-            verify(recorrenteRepository).delete(regra);
-        }
-
-        @Test
-        @DisplayName("profissional nao pode remover regra de outro profissional")
-        void profissionalNaoPodeRemoverDeOutro() {
-            BloqueioRecorrente regra = regraRecorrente(1);
-            regra.setProfissionalUuid(OUTRO_PROFISSIONAL_UUID);
-
-            when(recorrenteRepository.findById(1L)).thenReturn(Optional.of(regra));
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-
-            assertThrows(UsuarioSemAutorizacaoException.class, () -> service.removerRecorrente(1L));
-            verify(recorrenteRepository, never()).delete(any());
-        }
-
-        @Test
-        @DisplayName("regra inexistente lanca excecao")
-        void deveLancarSeNaoEncontrada() {
-            when(recorrenteRepository.findById(999L)).thenReturn(Optional.empty());
-
-            assertThrows(AgendamentoNaoEncontradoException.class, () -> service.removerRecorrente(999L));
-        }
-    }
-
-    // =========================================================
-    // listarRecorrentesPorProfissional()
-    // =========================================================
-    @Nested
-    @DisplayName("listarRecorrentesPorProfissional()")
-    class ListarRecorrentes {
-
-        @Test
-        @DisplayName("retorna as regras ativas convertidas para DTO")
-        void deveListarRecorrentes() {
-            when(recorrenteRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regraRecorrente(1), regraRecorrente(3)));
-
-            List<BloqueioRecorrenteDTO> resultado =
-                    service.listarRecorrentesPorProfissional(PROFISSIONAL_UUID);
-
+            // 1 bloqueio + 1 agendamento ocupado
             assertEquals(2, resultado.size());
-            assertEquals(PROFISSIONAL_UUID, resultado.get(0).profissionalUuid());
+            assertTrue(resultado.stream().anyMatch(b -> "Horário reservado".equals(b.motivo())));
         }
     }
 
-    // ── fixtures de recorrentes ───────────────────────────────
-    private static BloqueioRecorrenteDTO requestRecorrente(UUID profissionalUuid,
-                                                           LocalTime horaInicio, LocalTime horaFim) {
-        return new BloqueioRecorrenteDTO(
-                null, null, profissionalUuid, 1, horaInicio, horaFim, "Almoco", TipoBloqueio.INDISPONIVEL);
-    }
-
-    private static BloqueioRecorrente regraRecorrente(int diaSemana) {
-        return regraRecorrenteEm(diaSemana, LocalTime.of(12, 0), LocalTime.of(13, 0));
-    }
-
-    private static BloqueioRecorrente regraRecorrenteEm(int diaSemana,
-                                                        LocalTime horaInicio, LocalTime horaFim) {
-        return BloqueioRecorrente.builder()
-                .id(1L)
-                .uuid(UUID.randomUUID())
-                .profissionalUuid(PROFISSIONAL_UUID)
-                .diaSemana(diaSemana)
-                .horaInicio(horaInicio)
-                .horaFim(horaFim)
-                .motivo("Almoco")
-                .tipo(TipoBloqueio.INDISPONIVEL)
-                .ativo(true)
-                .build();
-    }
-
-    private static HorarioTrabalho expediente(LocalTime horaInicio, LocalTime horaFim) {
-        return HorarioTrabalho.builder()
-                .id(1L)
-                .profissionalUuid(PROFISSIONAL_UUID)
-                .diaSemana(1)
-                .horaInicio(horaInicio)
-                .horaFim(horaFim)
-                .ativo(true)
-                .build();
-    }
 }

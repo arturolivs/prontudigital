@@ -47,8 +47,7 @@ Sistema de prontuário eletrônico e agendamento para clínicas de enfermagem es
 **Agenda**
 - Agendamento com validação contra o expediente cadastrado do profissional
 - Visualização por dia, semana e mês
-- Bloqueios pontuais e recorrentes; lista de espera para remarcação
-- Expediente e bloqueio recorrente são validados um contra o outro: o sistema recusa a combinação que zeraria o dia (intervalo de almoço e demais coberturas parciais continuam válidos)
+- Expediente semanal com várias faixas por dia (o intervalo de almoço é o vão entre elas) e indisponibilidades com data (férias, folga, urgência); lista de espera para remarcação
 - Confirmação por **WhatsApp** com link tokenizado; cancelamento automático de não confirmados
 
 **Prontuário eletrônico**
@@ -257,7 +256,7 @@ prontudigital/
 │   │   │   ├── entidades/                   # Agendamento, EvolucaoCurativo, HorarioTrabalho…
 │   │   │   ├── seguranca/                   # AgendamentoPermissaoPolicy
 │   │   │   └── utils/                       # AgendamentoUtil (montagem de DTOs)
-│   │   │                                    # ExpedienteEfetivo (expediente − bloqueios)
+│   │   │                                    # ExpedienteEfetivo (expediente − indisponibilidades)
 │   │   ├── prontuario/                      # PEP: anamnese, anexos, prescrições, atestados
 │   │   │   └── seguranca/                   # ProntuarioPermissaoPolicy (RN03)
 │   │   ├── relatorio/                       # RF19/RF20 + exportação PDF/XLSX
@@ -356,7 +355,7 @@ boot, via `BootstrapAdminRunner` (`ADMIN_USERNAME` / `ADMIN_SENHA` no `.env`).
 | V10 | `usuarios.acesso_ativado` | Flag de ativação de credenciais de paciente |
 | V11 | `agendamentos.tipo_procedimento` | Tipo do procedimento (depois migrado para tabela) |
 | V12 | `agendamentos.local_atendimento / paciente_acamado` | Local e status de mobilidade |
-| V13 | `bloqueios_recorrentes` | Regras de bloqueio por dia da semana |
+| V13 | `bloqueios_recorrentes` | Regras de bloqueio por dia da semana — removida na V28 |
 | V14 | `codigos_recuperacao_senha` | Códigos de recuperação de senha |
 | V15 | `anamneses` | Anamnese do paciente (1:1) |
 | V16 | `prescricoes` | Prescrições de medicamentos e cuidados |
@@ -371,6 +370,7 @@ boot, via `BootstrapAdminRunner` (`ADMIN_USERNAME` / `ADMIN_SENHA` no `.env`).
 | V25 | `usuarios.avatar_*` | Avatar do usuário (referência; o binário fica em volume) |
 | V26 | `log_notificacoes_whatsapp` (colunas) | Rastreio de entrega do WhatsApp |
 | V27 | `lancamentos_financeiros` | Livro-caixa (RF23–RF28): `CHECK` de valor positivo e de exclusão lógica completa; índices parciais sobre os não excluídos |
+| V28 | `horarios_trabalho` (dados) / `bloqueios_recorrentes` (drop) | Bloqueio recorrente absorvido pelo expediente: as regras viram recortes nas janelas (multirange do PostgreSQL) e a tabela é removida |
 
 > **Renumeradas em 15/09/2026.** A numeração antiga ia até `V30` e pulava
 > `V14`, `V15` e `V21`. Como o banco de produção ainda não existia, a sequência
@@ -489,14 +489,6 @@ erDiagram
         timestamp fim_em
         string motivo
     }
-    BLOQUEIOS_RECORRENTES {
-        uuid id PK
-        uuid profissional_uuid FK
-        int dia_semana
-        time hora_inicio
-        time hora_fim
-        string motivo
-    }
     FILA_ESPERA {
         uuid id PK
         uuid paciente_uuid FK
@@ -532,7 +524,6 @@ erDiagram
     USUARIOS ||--o{ ANEXOS : "possui"
     USUARIOS ||--o{ ATESTADOS : "recebe"
     USUARIOS ||--o{ BLOQUEIOS_HORARIO : "define"
-    USUARIOS ||--o{ BLOQUEIOS_RECORRENTES : "define"
     USUARIOS ||--o{ HORARIOS_TRABALHO : "define"
     USUARIOS ||--o{ FILA_ESPERA : "entra em"
 ```
@@ -651,8 +642,11 @@ Sobre as taxas de `/ocupacao`: comparecimento e absenteísmo são calculados sob
 os atendimentos que **chegaram a acontecer** (realizados + faltas) — o que foi
 cancelado antes nunca virou presença nem falta. A taxa de cancelamento é sobre o
 total. Todas vêm `null` quando não há base de comparação, em vez de zero.
-`taxaOcupacao` compara as horas ocupadas com o expediente do RF05 e exige um
-profissional filtrado que tenha horários cadastrados; caso contrário vem `null`.
+`taxaOcupacao` compara as horas ocupadas com a capacidade do período — o
+expediente do RF05 menos as indisponibilidades (RF11) que caem nele, recortadas
+dia a dia — e exige um profissional filtrado que tenha horários cadastrados; caso
+contrário vem `null`. Um período inteiro de férias zera a capacidade e também
+devolve `null`.
 
 ### Financeiro — `/api/financeiro`
 
@@ -681,52 +675,49 @@ em vez de entregar um arquivo truncado.
 
 ### Horários de Trabalho — `/api/horarios-trabalho`
 
-Expediente semanal do profissional (RF05). Alimenta a validação de disponibilidade:
-um agendamento precisa caber inteiro em uma janela do dia da semana. Profissional
-**sem nenhuma janela cadastrada não é restringido** — a regra só passa a valer
-depois que o expediente é definido.
+Expediente semanal do profissional (RF05) — a **única regra semanal** da agenda.
+Alimenta a validação de disponibilidade: um agendamento precisa caber inteiro em
+uma janela do dia da semana. Um dia pode ter várias janelas, e o vão entre elas é
+tempo sem atendimento: almoço das 12h às 13h são as janelas 08:00–12:00 e
+13:00–18:00. Profissional **sem nenhuma janela cadastrada não é restringido** — a
+regra só passa a valer depois que o expediente é definido.
 
 | Método | Endpoint | Descrição | Acesso |
 |---|---|---|---|
-| `POST` | `/` | Cria janela de atendimento (422 se um bloqueio recorrente já cobrir o intervalo inteiro) | ADMIN / PROFISSIONAL (própria agenda) |
+| `POST` | `/` | Cria janela de atendimento (422 se sobrepuser outra do mesmo dia) | ADMIN / PROFISSIONAL (própria agenda) |
 | `GET` | `/?profissionalUuid=` | Lista janelas do profissional | Autenticado |
 | `GET` | `/public?profissionalUuid=` | Idem, para a tela pública de agendamento | Público |
 | `DELETE` | `/{id}` | Remove janela | ADMIN / PROFISSIONAL (própria agenda) |
 
 ### Bloqueios de Horário — `/api/bloqueios-horario`
 
-Tanto os bloqueios avulsos quanto as **regras recorrentes** são checados ao agendar
-e ao reagendar: a regra semanal é materializada nos dias do período antes da
-comparação.
+Indisponibilidades **com data** (RF11): férias, folga num dia, urgência. São
+checadas ao agendar e ao reagendar, depois do expediente. O que se repete toda
+semana não é bloqueio — é o vão entre as janelas do expediente.
 
 | Método | Endpoint | Descrição | Acesso |
 |---|---|---|---|
-| `POST` | `/` | Cria bloqueio avulso | PROFISSIONAL |
-| `GET` | `/` | Lista bloqueios por profissional/período | PROFISSIONAL |
-| `DELETE` | `/{id}` | Remove bloqueio | PROFISSIONAL |
-| `GET` | `/public` | Lista pública (sem autenticação) | Público |
-| `POST` | `/recorrentes` | Cria regra recorrente por dia da semana (422 se zerar o expediente) | PROFISSIONAL |
-| `GET` | `/recorrentes` | Lista regras recorrentes | PROFISSIONAL |
-| `DELETE` | `/recorrentes/{id}` | Remove regra recorrente | PROFISSIONAL |
+| `POST` | `/` | Cria indisponibilidade | PROFISSIONAL |
+| `GET` | `/` | Lista indisponibilidades e agendamentos ocupados por profissional/período | PROFISSIONAL |
+| `DELETE` | `/{id}` | Remove indisponibilidade | PROFISSIONAL |
+| `GET` | `/public` | Lista pública (sem autenticação), usada pela tela de agendamento | Público |
 
-#### Coerência entre expediente e bloqueio
+#### Por que não há mais bloqueio recorrente
 
-As duas tabelas são cadastradas por telas diferentes e, ao agendar, são aplicadas
-em **AND**: o atendimento precisa caber no expediente **e** não colidir com bloqueio.
-Nada impedia, porém, gravar um par que se autoanula — expediente de sábado
-08:00–18:00 com folga recorrente de sábado 08:00–18:00. O agendamento não quebrava
-(o bloqueio vence), mas o sábado ficava inteiro inagendável enquanto a tela seguia
-anunciando expediente.
+Até a V27 existia também o bloqueio recorrente por dia da semana
+(`bloqueios_recorrentes`). Ele descrevia a mesma semana-padrão do expediente pelo
+lado oposto — um dizia quando o profissional atende, o outro quando não atende —, e
+tudo o que expressava cabia no expediente com mais de uma janela por dia. Manter as
+duas regras exigia reconciliá-las (dava para cadastrar expediente de sábado
+08:00–18:00 com folga recorrente de sábado 08:00–18:00, e o sábado sumia da agenda
+com a tela anunciando expediente) e deixava o relatório de ocupação com a
+capacidade inflada.
 
-`ExpedienteEfetivo` (em `agendamento/utils/`) subtrai os bloqueios das janelas de
-expediente, e os dois serviços recusam a operação que não deixa **nenhum minuto útil**
-no dia. A verificação considera as regras já existentes, porque duas folgas de meio
-período são legítimas isoladamente e anulam o dia quando somadas.
-
-Duas coisas continuam permitidas de propósito: **cobertura parcial** — o intervalo
-de almoço é o caso de uso do bloqueio recorrente — e **regra em dia sem expediente
-cadastrado**, já que aí não há o que anular e o bloqueio é a única proteção do
-profissional que nunca definiu expediente.
+A V28 converteu as regras em recortes das janelas (`expediente − bloqueios`, com
+multirange do PostgreSQL) e removeu a tabela. Profissional que não tinha expediente
+mas tinha bloqueio recorrente ganhou expediente de dia inteiro já recortado, o que
+preserva o comportamento anterior. `ExpedienteEfetivo` (em `agendamento/utils/`)
+faz a mesma subtração em Java e hoje serve ao relatório de ocupação.
 
 ### Confirmação WhatsApp — `/api/confirmacao` (Público)
 
@@ -981,7 +972,7 @@ npm run dev
   usuário existente
 - `AutenticacaoControllerSegurancaTest` — `@SpringBootTest`, garante que
   `/api/auth/registrar` exige ADMIN
-- `ExpedienteEfetivoTest` — subtração de janelas entre expediente e bloqueios
+- `ExpedienteEfetivoTest` — subtração de janelas entre expediente e indisponibilidades
 - `MensagensTest` — guarda o encoding do `messages.properties` (ver nota abaixo)
 - `ProntudigitalApplicationTests` — `@SpringBootTest`, valida a subida do contexto
 
