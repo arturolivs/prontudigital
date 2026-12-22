@@ -15,12 +15,22 @@ COPY mvnw pom.xml ./
 # Windows. Sem isso o RUN abaixo falha com exit 126 (permission denied).
 RUN chmod +x mvnw
 
-# Baixa dependências em camada separada (cache eficiente no CI)
-RUN ./mvnw dependency:go-offline -q
+# Baixa dependências em camada separada (cache eficiente no CI).
+#
+# Sem -q: com ele, uma falha no CI aparece só como "exit code: 1", sem dizer
+# qual artefato ou erro de rede foi. -B -ntp (batch, sem barra de progresso)
+# já deixa o log enxuto e mantém as linhas [ERROR].
+#
+# Uma segunda tentativa: o runner do GitHub às vezes perde a conexão com o
+# Maven Central no meio do download de centenas de artefatos. O que já veio
+# fica em ~/.m2, então a segunda rodada só busca o que faltou.
+RUN ./mvnw -B -ntp dependency:go-offline \
+ || (echo "go-offline falhou; tentando de novo em 15s" && sleep 15 \
+     && ./mvnw -B -ntp dependency:go-offline)
 
 COPY src ./src
 
-RUN ./mvnw package -DskipTests -q
+RUN ./mvnw -B -ntp package -DskipTests
 
 # --- Estágio 2: Runtime mínimo ---
 FROM eclipse-temurin:21-jre AS runtime
