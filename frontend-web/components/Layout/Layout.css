@@ -3,6 +3,10 @@
 .layout {
   display: flex;
   height: 100vh;
+  /* dvh = altura visível de fato. No Chrome do Android, 100vh é a altura com
+     a barra de endereço recolhida: com ela à mostra, o fim da tela fica fora
+     da vista (era o que escondia o botão Sair). */
+  height: 100dvh;
   background-color: var(--color-bg-page);
 }
 
@@ -29,6 +33,7 @@
   left: 0;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   background-color: var(--color-white);
   color: var(--color-text-body);
   transition: width 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
@@ -173,6 +178,8 @@
 /* Rodapé da sidebar (botão sair) */
 .sidebar-footer {
   padding: 1.25rem 0.75rem;
+  /* Folga para a barra de gestos do Android / home indicator do iOS. */
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--color-border);
   margin-top: auto;
 }
@@ -226,13 +233,23 @@
   border-radius: 4px;
 }
 
-/* Botão flutuante para abrir sidebar no mobile (oculto no desktop) */
-.sidebar-mobile-toggle {
+/* Barra superior com o botão de menu e fundo do menu aberto — só no mobile */
+.mobile-topbar,
+.sidebar-backdrop {
   display: none;
 }
 
 /* Responsividade para telas pequenas */
 @media (max-width: 768px) {
+  /* Barra superior em cima, conteúdo rolando embaixo dela */
+  .layout {
+    flex-direction: column;
+  }
+
+  .main-content {
+    min-height: 0;
+  }
+
   .main-content.sidebar-open,
   .main-content.sidebar-closed {
     margin-left: 0;
@@ -248,27 +265,61 @@
     transform: translateX(-100%);
   }
 
-  .sidebar-mobile-toggle {
+  .mobile-topbar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.5rem;
+    padding: 0 1rem;
+    background: var(--color-white);
+    border-bottom: 1px solid var(--color-border);
+    position: relative;
+    /* Abaixo do fundo (999) e da sidebar (1000): com o menu aberto, os dois
+       cobrem a barra. */
+    z-index: 10;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: 999;
+    animation: sidebar-backdrop-in 0.2s ease;
+  }
+
+  @keyframes sidebar-backdrop-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .mobile-topbar-toggle {
     display: flex;
     align-items: center;
     justify-content: center;
-    position: fixed;
-    top: 1rem;
-    left: 1rem;
-    z-index: 1001;
     background: var(--color-white);
     border: 1px solid var(--color-border);
     color: var(--color-text-secondary);
     border-radius: 12px;
-    padding: 0.5rem;
+    padding: 0.4rem;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(var(--color-shadow-rgb), 0.1);
     transition: all 0.2s ease;
   }
 
-  .sidebar-mobile-toggle:hover {
+  .mobile-topbar-toggle:hover {
     background-color: var(--color-bg-hover);
     border-color: var(--color-brand-light);
     color: var(--color-brand);
+  }
+
+  .mobile-topbar-brand {
+    font-size: 1.1rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-medium) 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    letter-spacing: -0.3px;
   }
 }

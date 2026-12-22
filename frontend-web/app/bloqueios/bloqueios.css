@@ -698,9 +698,9 @@
 }
 
 @media (max-width: 768px) {
-  /* Espaço para o botão hambúrguer fixo */
+  /* O menu agora fica na barra superior do Layout, fora do conteúdo */
   .bloqueios-page {
-    padding: 4.5rem 1rem 5rem;
+    padding: 1.25rem 1rem 5rem;
   }
 
   /* Header: só o texto, botão sai do fluxo */

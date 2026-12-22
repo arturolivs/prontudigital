@@ -15,7 +15,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Menu,
   Wallet,
 } from 'lucide-react'
 import './Layout.css'
@@ -133,15 +132,6 @@ const BarraLateral = ({
 
   return (
     <>
-      {!aberta && (
-        <button
-          className="sidebar-mobile-toggle"
-          onClick={alternar}
-          aria-label="Expandir menu"
-        >
-          <Menu size={22} />
-        </button>
-      )}
       <div className={`sidebar ${aberta ? 'open' : 'closed'}`}>
         <div className="sidebar-header">
           {aberta && (
