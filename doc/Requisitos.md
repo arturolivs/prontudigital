@@ -18,7 +18,7 @@ O sistema gerencia as operações de uma **clínica de enfermagem especializada 
 
 ### **2.2 Módulo de Cadastro**
 - **RF04:** ✅ Cadastro de pacientes (nome, telefone, e-mail, CPF, data de nascimento, endereço). Histórico médico coberto pelo prontuário (RF13/RF15/RF16/RF18).
-- **RF05:** ✅ Cadastro de profissionais de enfermagem (nome, perfil, COREN, especialidade e horários de trabalho — estes validam a disponibilidade da agenda).
+- **RF05:** ✅ Cadastro de profissionais de enfermagem (nome, perfil, COREN, especialidade e horários de trabalho — estes validam a disponibilidade da agenda). O horário de trabalho é a única regra semanal: cada dia aceita várias faixas, e o intervalo entre elas (o almoço, por exemplo) é tempo sem atendimento.
 - **RF06:** ✅ Serviços/procedimentos oferecidos pela clínica — tabela `procedimentos` com CRUD do ADMIN em `/dashboard/procedimentos`. O enum `TipoProcedimento` sobrevive apenas como `codigo` dos registros migrados.
 
 ### **2.3 Módulo de Agenda**
@@ -26,7 +26,7 @@ O sistema gerencia as operações de uma **clínica de enfermagem especializada 
 - **RF08:** ✅ Visualização da agenda por dia/semana/mês.
 - **RF09:** ✅ Confirmação de consultas via **WhatsApp** (lembrete + solicitação de confirmação por token).
 - **RF10:** ✅ Cancelamento e reagendamento de consultas.
-- **RF11:** ✅ Bloqueio de horários indisponíveis (pontuais e recorrentes).
+- **RF11:** ✅ Bloqueio de horários indisponíveis com data — férias, folga, urgência. O que se repete toda semana fica no horário de trabalho (RF05); o antigo bloqueio recorrente foi absorvido por ele na V28.
 - **RF12:** ✅ Lista de espera para remarcação.
 
 ### **2.4 Módulo de Prontuário Eletrônico (PEP)**
@@ -39,7 +39,7 @@ O sistema gerencia as operações de uma **clínica de enfermagem especializada 
 
 ### **2.5 Módulo de Relatórios**
 - **RF19:** ✅ Relatório de atendimentos por período/profissional.
-- **RF20:** ✅ Relatório de ocupação da clínica (taxa de comparecimento e cancelamentos), com taxa de ocupação da agenda a partir dos horários de trabalho (RF05).
+- **RF20:** ✅ Relatório de ocupação da clínica (taxa de comparecimento e cancelamentos), com taxa de ocupação da agenda a partir dos horários de trabalho (RF05), descontadas as indisponibilidades do período (RF11).
 - **RF21:** ✅ Exportação de dados em PDF/Excel (relatórios de atendimentos e de ocupação).
 
 ### **2.6 Módulo de Configuração da Clínica**

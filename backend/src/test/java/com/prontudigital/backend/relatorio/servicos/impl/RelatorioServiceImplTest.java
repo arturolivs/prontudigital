@@ -1,11 +1,14 @@
 package com.prontudigital.backend.relatorio.servicos.impl;
 
 import com.prontudigital.backend.agendamento.entidades.Agendamento;
+import com.prontudigital.backend.agendamento.entidades.BloqueioHorario;
 import com.prontudigital.backend.agendamento.entidades.HorarioTrabalho;
 import com.prontudigital.backend.agendamento.enums.StatusAgendamento;
 import com.prontudigital.backend.agendamento.enums.TipoAgendamento;
+import com.prontudigital.backend.agendamento.enums.TipoBloqueio;
 import com.prontudigital.backend.agendamento.excecoes.AgendamentoInvalidoException;
 import com.prontudigital.backend.agendamento.repositorios.AgendamentoRepository;
+import com.prontudigital.backend.agendamento.repositorios.BloqueioHorarioRepository;
 import com.prontudigital.backend.agendamento.repositorios.HorarioTrabalhoRepository;
 import com.prontudigital.backend.agendamento.seguranca.AgendamentoPermissaoPolicy;
 import com.prontudigital.backend.autenticacao.dto.UsuarioDTO;
@@ -43,6 +46,7 @@ class RelatorioServiceImplTest {
 
     @Mock private AgendamentoRepository agendamentoRepository;
     @Mock private HorarioTrabalhoRepository horarioTrabalhoRepository;
+    @Mock private BloqueioHorarioRepository bloqueioHorarioRepository;
     @Mock private UsuarioService usuarioService;
     @Mock private UsuarioContexto usuarioContexto;
 
@@ -53,7 +57,7 @@ class RelatorioServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new RelatorioServiceImpl(
-                agendamentoRepository, horarioTrabalhoRepository,
+                agendamentoRepository, horarioTrabalhoRepository, bloqueioHorarioRepository,
                 usuarioService, usuarioContexto, permissaoPolicy);
 
         when(usuarioService.buscarPorUuid(any()))
@@ -309,6 +313,77 @@ class RelatorioServiceImplTest {
             assertEquals(20.0, r.horasDisponiveis());
             assertEquals(2.0, r.horasAgendadas());
             assertEquals(10.0, r.taxaOcupacao());
+        }
+
+        @Test
+        @DisplayName("desconta as indisponibilidades pontuais da capacidade")
+        void deveDescontarIndisponibilidades() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
+            mockAgendamentos(List.of(
+                    agendamento(1, 8, StatusAgendamento.REALIZADO),
+                    agendamento(2, 8, StatusAgendamento.REALIZADO)));
+            when(horarioTrabalhoRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
+                    .thenReturn(expedienteSegASex(8, 12));
+
+            // Expediente de 20h (seg-sex, 8h-12h). Descontos:
+            //  - folga de terca (02/06) inteira, atravessando a meia-noite: -4h
+            //  - quinta (04/06) 10h-14h, so 10h-12h cai no expediente:      -2h
+            //  - domingo (07/06) sem expediente, nao desconta nada:           0h
+            when(bloqueioHorarioRepository.findConflitos(eq(PROFISSIONAL_UUID), any(), any()))
+                    .thenReturn(List.of(
+                            bloqueio(LocalDateTime.of(2026, 6, 1, 20, 0),
+                                    LocalDateTime.of(2026, 6, 3, 0, 0)),
+                            bloqueio(LocalDateTime.of(2026, 6, 4, 10, 0),
+                                    LocalDateTime.of(2026, 6, 4, 14, 0)),
+                            bloqueio(LocalDateTime.of(2026, 6, 7, 8, 0),
+                                    LocalDateTime.of(2026, 6, 7, 18, 0))));
+
+            RelatorioOcupacaoDTO r =
+                    service.ocupacao(INICIO_PERIODO, FIM_PERIODO, PROFISSIONAL_UUID);
+
+            assertEquals(14.0, r.horasDisponiveis());
+            assertEquals(2.0, r.horasAgendadas());
+            assertEquals(14.3, r.taxaOcupacao());
+        }
+
+        @Test
+        @DisplayName("periodo inteiro de ferias zera a capacidade e omite a taxa")
+        void deveOmitirTaxaComPeriodoTodoIndisponivel() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
+            mockAgendamentos(List.of());
+            when(horarioTrabalhoRepository.findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
+                    .thenReturn(expedienteSegASex(8, 12));
+            when(bloqueioHorarioRepository.findConflitos(eq(PROFISSIONAL_UUID), any(), any()))
+                    .thenReturn(List.of(bloqueio(
+                            LocalDateTime.of(2026, 5, 25, 0, 0),
+                            LocalDateTime.of(2026, 6, 15, 0, 0))));
+
+            RelatorioOcupacaoDTO r =
+                    service.ocupacao(INICIO_PERIODO, FIM_PERIODO, PROFISSIONAL_UUID);
+
+            assertEquals(0.0, r.horasDisponiveis());
+            assertNull(r.taxaOcupacao());
+        }
+
+        private List<HorarioTrabalho> expedienteSegASex(int horaInicio, int horaFim) {
+            return List.of(1, 2, 3, 4, 5).stream()
+                    .map(dia -> HorarioTrabalho.builder()
+                            .profissionalUuid(PROFISSIONAL_UUID)
+                            .diaSemana(dia)
+                            .horaInicio(LocalTime.of(horaInicio, 0))
+                            .horaFim(LocalTime.of(horaFim, 0))
+                            .ativo(true)
+                            .build())
+                    .toList();
+        }
+
+        private BloqueioHorario bloqueio(LocalDateTime inicio, LocalDateTime fim) {
+            return BloqueioHorario.builder()
+                    .profissionalUuid(PROFISSIONAL_UUID)
+                    .inicioEm(inicio)
+                    .fimEm(fim)
+                    .tipo(TipoBloqueio.FOLGA)
+                    .build();
         }
 
         @Test
