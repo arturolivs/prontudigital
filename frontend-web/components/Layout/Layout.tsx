@@ -1,6 +1,7 @@
 'use client'
 
 import { ReactNode, useEffect, useState } from 'react'
+import { Menu } from 'lucide-react'
 import BarraLateral from './BarraLateral'
 import './Layout.css'
 
@@ -23,6 +24,20 @@ const Layout = ({ children, perfil }: PropsLayout) => {
 
   return (
     <div className="layout">
+      {/* Barra superior só no mobile. Fica no fluxo, acima do <main>, e não
+          flutuando: assim não cobre o título das páginas e os cabeçalhos
+          sticky (top: 0) do conteúdo grudam logo abaixo dela. */}
+      <header className="mobile-topbar">
+        <button
+          className="mobile-topbar-toggle"
+          onClick={alternarBarraLateral}
+          aria-label="Abrir menu"
+          aria-expanded={barraLateralAberta}
+        >
+          <Menu size={22} />
+        </button>
+        <span className="mobile-topbar-brand">ProntoDigital</span>
+      </header>
       <BarraLateral
         aberta={barraLateralAberta}
         alternar={alternarBarraLateral}
