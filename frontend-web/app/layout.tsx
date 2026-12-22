@@ -5,6 +5,7 @@ import { ProtetorDeRota } from '../components/ProtetorDeRota'
 import './globals.css'
 import ConteinerNotificacoes from '@/components/Toast/ToastContainer'
 import { ProvedorNotificacao } from '@/contexts/ToastContext'
+import AjusteTecladoVirtual from '@/components/AjusteTecladoVirtual'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -50,6 +51,7 @@ export default function RootLayout({
           <ProvedorNotificacao>
             <ProtetorDeRota>{children}</ProtetorDeRota>
             <ConteinerNotificacoes />
+            <AjusteTecladoVirtual />
           </ProvedorNotificacao>
         </AuthProvider>
       </body>
