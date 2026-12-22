@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { AuthProvider } from '../contexts/AuthContext'
 import { ProtetorDeRota } from '../components/ProtetorDeRota'
@@ -10,7 +10,24 @@ const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'ProntuDigital',
-  description: 'Sistema de login com Next.js e JWT',
+  description: 'Prontuário eletrônico e agendamento da clínica',
+  // O <link rel="manifest"> sai sozinho de app/manifest.ts.
+  // No iPhone, o Safari ignora parte do manifesto: estas tags fazem o app
+  // adicionado à Tela de Início abrir sem a barra do navegador.
+  appleWebApp: {
+    capable: true,
+    title: 'ProntuDigital',
+    statusBarStyle: 'default',
+  },
+  icons: {
+    apple: [{ url: '/icone-app/180', sizes: '180x180', type: 'image/png' }],
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#2b6cb0',
+  width: 'device-width',
+  initialScale: 1,
 }
 
 export default function RootLayout({
