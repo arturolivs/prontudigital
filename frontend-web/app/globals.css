@@ -215,3 +215,35 @@ button:disabled,
 [aria-disabled='true'] {
   cursor: not-allowed;
 }
+
+/* ───────────────────────────────────────────────────────────────── */
+/* Teclado virtual aberto (celular)                                   */
+/*                                                                    */
+/* Com interactive-widget=resizes-content (app/layout.tsx) a página   */
+/* encolhe para caber acima do teclado — e o que é preso no rodapé    */
+/* (position: fixed/sticky com bottom) sobe junto e para em cima do   */
+/* campo que se está digitando. Como nos apps nativos, esses          */
+/* elementos saem de cena enquanto um campo de texto tem o foco e     */
+/* voltam quando o teclado fecha.                                     */
+/*                                                                    */
+/* pointer: coarse = tela de toque; no desktop nada muda.             */
+/* ───────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  body:has(
+      input:is(
+          [type='text'],
+          [type='email'],
+          [type='password'],
+          [type='tel'],
+          [type='number'],
+          [type='search'],
+          [type='url'],
+          :not([type])
+        ):focus,
+      textarea:focus,
+      [contenteditable='true']:focus
+    )
+    :is(.agenda-btn-novo, .btn-novo-bloqueio, .proc-actions-bar) {
+    display: none;
+  }
+}
