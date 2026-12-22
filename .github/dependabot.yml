@@ -14,6 +14,14 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
     labels: [dependencias, backend]
+    ignore:
+      # Spring Boot 3 → 4 é migração, não bump: o Flyway passa a exigir o
+      # spring-boot-starter-flyway (sem ele as migrações deixam de rodar,
+      # sem erro), o springdoc precisa da linha 3.x, entre outros. O PR do
+      # Dependabot compila e quebra em runtime. Fazer à mão, com o guia de
+      # migração. Patches e minors da linha 3 continuam chegando.
+      - dependency-name: org.springframework.boot:spring-boot-starter-parent
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend-web
@@ -43,6 +51,14 @@ updates:
     schedule:
       interval: monthly
     labels: [dependencias, docker]
+    ignore:
+      # O Java fica na LTS declarada no pom.xml (<java.version>21</java.version>).
+      # O Dependabot não sabe o que é LTS: já propôs o 24 (sem suporte desde
+      # set/2025), que quebrou o build — o Lombok do projeto não compila com
+      # ele. Patches e CVEs do 21 continuam chegando; trocar de major (para
+      # a próxima LTS) é decisão manual, junto com o pom e o Lombok.
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
