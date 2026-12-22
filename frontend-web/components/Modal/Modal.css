@@ -25,6 +25,9 @@
   border-radius: 1rem;
   width: 100%;
   max-height: 90vh;
+  /* dvh acompanha a área visível: com o teclado aberto, o modal encolhe
+     para caber acima dele e o corpo (.modal-gen-body) passa a rolar. */
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px rgba(var(--color-shadow-rgb), 0.2);
@@ -108,7 +111,7 @@
 /* ===== RESPONSIVO ===== */
 
 @media (max-width: 540px) {
-  .modal-gen { max-width: 100%; max-height: 95vh; }
+  .modal-gen { max-width: 100%; max-height: 95vh; max-height: 95dvh; }
   .modal-gen-header { padding: 1rem 1.25rem; }
   .modal-gen-body   { padding: 1.25rem; }
   .modal-gen-footer { padding: 0.875rem 1.25rem 1.25rem; }
