@@ -28,6 +28,14 @@ export const viewport: Viewport = {
   themeColor: '#2b6cb0',
   width: 'device-width',
   initialScale: 1,
+  // Teclado virtual como em app nativo: a página ENCOLHE para caber acima
+  // dele, em vez de o teclado se sobrepor a ela. Sem isto (padrão do Chrome
+  // Android, "resizes-visual"), elementos position: fixed — modais, barra
+  // lateral — mantêm a altura cheia e a parte de baixo fica atrás do teclado.
+  // Com "resizes-content", 100dvh, inset: 0 etc. passam a medir só a área
+  // acima do teclado. O Safari do iOS ignora a opção (lá o teclado sempre
+  // empurra a página).
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({
