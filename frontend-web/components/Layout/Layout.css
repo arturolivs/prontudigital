@@ -233,8 +233,9 @@
   border-radius: 4px;
 }
 
-/* Barra superior com o botão de menu — só no mobile */
-.mobile-topbar {
+/* Barra superior com o botão de menu e fundo do menu aberto — só no mobile */
+.mobile-topbar,
+.sidebar-backdrop {
   display: none;
 }
 
@@ -273,8 +274,24 @@
     padding: 0 1rem;
     background: var(--color-white);
     border-bottom: 1px solid var(--color-border);
-    /* Abaixo da sidebar (1000): com o menu aberto ela cobre a barra. */
+    position: relative;
+    /* Abaixo do fundo (999) e da sidebar (1000): com o menu aberto, os dois
+       cobrem a barra. */
+    z-index: 10;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
     z-index: 999;
+    animation: sidebar-backdrop-in 0.2s ease;
+  }
+
+  @keyframes sidebar-backdrop-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   .mobile-topbar-toggle {

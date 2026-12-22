@@ -22,6 +22,19 @@ const Layout = ({ children, perfil }: PropsLayout) => {
   const alternarBarraLateral = () => setBarraLateralAberta(prev => !prev)
   const fecharBarraLateral = () => setBarraLateralAberta(false)
 
+  // Esc fecha o menu no mobile, como o toque fora dele. No desktop a barra
+  // aberta é o estado normal e o Esc não mexe nela.
+  useEffect(() => {
+    if (!barraLateralAberta) return
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && window.innerWidth <= 768) {
+        setBarraLateralAberta(false)
+      }
+    }
+    window.addEventListener('keydown', aoTeclar)
+    return () => window.removeEventListener('keydown', aoTeclar)
+  }, [barraLateralAberta])
+
   return (
     <div className="layout">
       {/* Barra superior só no mobile. Fica no fluxo, acima do <main>, e não
@@ -44,6 +57,15 @@ const Layout = ({ children, perfil }: PropsLayout) => {
         fechar={fecharBarraLateral}
         perfil={perfil}
       />
+      {/* Fundo escurecido atrás do menu aberto: tocar nele fecha o menu.
+          Só aparece no mobile (o CSS o esconde acima de 768px). */}
+      {barraLateralAberta && (
+        <div
+          className="sidebar-backdrop"
+          onClick={fecharBarraLateral}
+          aria-hidden="true"
+        />
+      )}
       <main
         className={`main-content ${barraLateralAberta ? 'sidebar-open' : 'sidebar-closed'}`}
       >
