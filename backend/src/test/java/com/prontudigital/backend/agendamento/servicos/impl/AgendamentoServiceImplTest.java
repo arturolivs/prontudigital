@@ -7,7 +7,6 @@ import com.prontudigital.backend.agendamento.entidades.EvolucaoEnfermagem;
 import com.prontudigital.backend.agendamento.enums.AvaliacaoEvolucao;
 import com.prontudigital.backend.agendamento.entidades.HistoricoAgendamento;
 import com.prontudigital.backend.agendamento.entidades.HorarioTrabalho;
-import com.prontudigital.backend.agendamento.entidades.BloqueioRecorrente;
 import com.prontudigital.backend.agendamento.enums.InfeccaoInflamacaoCurativo;
 import com.prontudigital.backend.agendamento.enums.TipoDesbridamento;
 import com.prontudigital.backend.agendamento.enums.LocalAtendimento;
@@ -52,7 +51,6 @@ class AgendamentoServiceImplTest {
     @Mock private EvolucaoEnfermagemRepository evolucaoEnfermagemRepository;
     @Mock private EvolucaoCurativoRepository evolucaoCurativoRepository;
     @Mock private BloqueioHorarioRepository bloqueioHorarioRepository;
-    @Mock private BloqueioRecorrenteRepository bloqueioRecorrenteRepository;
     @Mock private HorarioTrabalhoRepository horarioTrabalhoRepository;
     @Mock private HistoricoAgendamentoRepository historicoRepository;
     @Mock private ProcedimentoRepository procedimentoRepository;
@@ -74,7 +72,7 @@ class AgendamentoServiceImplTest {
     void setUp() {
         service = new AgendamentoServiceImpl(
                 agendamentoRepository, evolucaoEnfermagemRepository, evolucaoCurativoRepository,
-                bloqueioHorarioRepository, bloqueioRecorrenteRepository,
+                bloqueioHorarioRepository,
                 horarioTrabalhoRepository, historicoRepository,
                 procedimentoRepository, usuarioService, usuarioContexto, permissaoPolicy,
                 agendamentoUtil, eventPublisher, clock);
@@ -1161,74 +1159,39 @@ class AgendamentoServiceImplTest {
             assertThrows(ForaDoHorarioTrabalhoException.class,
                     () -> service.agendar(request));
         }
-    }
 
-    // =========================================================
-    // Bloqueios recorrentes na validacao de agendamento
-    // =========================================================
-    @Nested
-    @DisplayName("validacao de bloqueio recorrente")
-    class BloqueioRecorrenteNaAgenda {
-
-        /** Regra semanal no dia de INICIO (01/06/2026, agendamento das 14h às 15h). */
-        private BloqueioRecorrente regra(LocalTime horaInicio, LocalTime horaFim) {
-            return BloqueioRecorrente.builder()
-                    .profissionalUuid(PROFISSIONAL_UUID)
-                    .diaSemana(INICIO.getDayOfWeek().getValue())
-                    .horaInicio(horaInicio)
-                    .horaFim(horaFim)
-                    .motivo("Reunião semanal")
-                    .tipo(TipoBloqueio.INDISPONIVEL)
-                    .ativo(true)
-                    .build();
-        }
+        // O antigo bloqueio recorrente (ex.: almoco 12h-13h toda segunda) agora
+        // e o vao entre duas janelas do expediente. Estes casos garantem que o
+        // vao continua bloqueando, no agendamento e no reagendamento.
 
         @Test
-        @DisplayName("rejeita agendamento que cai numa regra semanal")
-        void deveRejeitarDentroDaRegra() {
+        @DisplayName("rejeita agendamento no intervalo entre duas janelas (almoco)")
+        void deveRejeitarNoIntervaloEntreJanelas() {
             AgendamentoRequestDTO request = requestAvaliacao();
 
             when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
-            when(bloqueioHorarioRepository.findConflitos(any(), any(), any()))
-                    .thenReturn(List.of());
-            when(bloqueioRecorrenteRepository
-                    .findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regra(LocalTime.of(13, 0), LocalTime.of(16, 0))));
+            // 08h-14h e 15h-18h: o atendimento de 14h-15h cai inteiro no vao.
+            mockExpediente(
+                    janela(LocalTime.of(8, 0), LocalTime.of(14, 0)),
+                    janela(LocalTime.of(15, 0), LocalTime.of(18, 0)));
 
-            assertThrows(HorarioIndisponivelException.class,
+            assertThrows(ForaDoHorarioTrabalhoException.class,
                     () -> service.agendar(request));
             verify(agendamentoRepository, never()).save(any());
         }
 
         @Test
-        @DisplayName("rejeita sobreposicao parcial com a regra")
-        void deveRejeitarSobreposicaoParcial() {
+        @DisplayName("aceita agendamento que encosta no fim do intervalo")
+        void deveAceitarEncostadoNoIntervalo() {
             AgendamentoRequestDTO request = requestAvaliacao();
 
             when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
-            when(bloqueioHorarioRepository.findConflitos(any(), any(), any()))
-                    .thenReturn(List.of());
-            // 14h30-16h invade o fim do agendamento (14h-15h)
-            when(bloqueioRecorrenteRepository
-                    .findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regra(LocalTime.of(14, 30), LocalTime.of(16, 0))));
-
-            assertThrows(HorarioIndisponivelException.class,
-                    () -> service.agendar(request));
-        }
-
-        @Test
-        @DisplayName("aceita regra que encosta no inicio sem sobrepor")
-        void deveAceitarRegraAdjacente() {
-            AgendamentoRequestDTO request = requestAvaliacao();
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
+            // 08h-12h e 14h-18h: o atendimento de 14h-15h comeca quando o vao acaba.
+            mockExpediente(
+                    janela(LocalTime.of(8, 0), LocalTime.of(12, 0)),
+                    janela(LocalTime.of(14, 0), LocalTime.of(18, 0)));
             mockSemConflitos();
             mockProcedimentoPodiatria();
-            // Termina exatamente às 14h, quando o agendamento começa.
-            when(bloqueioRecorrenteRepository
-                    .findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regra(LocalTime.of(8, 0), LocalTime.of(14, 0))));
             when(agendamentoRepository.save(any())).thenReturn(agendamentoAgendado());
             when(agendamentoUtil.convertToResponseDTO(any()))
                     .thenReturn(mock(AgendamentoResponseDTO.class));
@@ -1237,44 +1200,21 @@ class AgendamentoServiceImplTest {
         }
 
         @Test
-        @DisplayName("ignora regra de outro dia da semana")
-        void deveIgnorarOutroDiaDaSemana() {
-            AgendamentoRequestDTO request = requestAvaliacao();
-
-            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
-            mockSemConflitos();
-            mockProcedimentoPodiatria();
-
-            BloqueioRecorrente outroDia = regra(LocalTime.of(13, 0), LocalTime.of(16, 0));
-            outroDia.setDiaSemana(INICIO.plusDays(1).getDayOfWeek().getValue());
-            when(bloqueioRecorrenteRepository
-                    .findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(outroDia));
-            when(agendamentoRepository.save(any())).thenReturn(agendamentoAgendado());
-            when(agendamentoUtil.convertToResponseDTO(any()))
-                    .thenReturn(mock(AgendamentoResponseDTO.class));
-
-            assertNotNull(service.agendar(request));
-        }
-
-        @Test
-        @DisplayName("reagendamento tambem respeita a regra semanal")
-        void deveValidarNoReagendamento() {
+        @DisplayName("reagendamento tambem respeita o intervalo entre janelas")
+        void deveValidarIntervaloNoReagendamento() {
             Agendamento existente = agendamentoAgendado();
 
             when(agendamentoRepository.findById(existente.getId()))
                     .thenReturn(Optional.of(existente));
             when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
-            when(bloqueioHorarioRepository.findConflitos(any(), any(), any()))
-                    .thenReturn(List.of());
-            when(bloqueioRecorrenteRepository
-                    .findByProfissionalUuidAndAtivoTrue(PROFISSIONAL_UUID))
-                    .thenReturn(List.of(regra(LocalTime.of(13, 0), LocalTime.of(16, 0))));
+            mockExpediente(
+                    janela(LocalTime.of(8, 0), LocalTime.of(14, 0)),
+                    janela(LocalTime.of(15, 0), LocalTime.of(18, 0)));
 
             ReagendarRequestDTO request = new ReagendarRequestDTO(
                     INICIO.plusDays(7), FIM.plusDays(7), "Pedido do paciente");
 
-            assertThrows(HorarioIndisponivelException.class,
+            assertThrows(ForaDoHorarioTrabalhoException.class,
                     () -> service.reagendar(existente.getId(), request));
         }
     }

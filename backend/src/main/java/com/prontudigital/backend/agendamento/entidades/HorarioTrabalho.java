@@ -11,9 +11,15 @@ import java.util.UUID;
 /**
  * Janela semanal de atendimento do profissional (RF05).
  *
- * <p>Complementa {@link BloqueioRecorrente} pelo lado oposto: o bloqueio diz
- * quando o profissional <em>nao</em> atende dentro do expediente; aqui fica o
- * expediente em si. Um agendamento precisa caber inteiro em uma destas janelas.
+ * <p>E a unica regra semanal da agenda: o dia pode ter varias janelas, e o
+ * intervalo entre elas (almoco, por exemplo) e simplesmente tempo sem
+ * atendimento. As excecoes com data — ferias, folga num dia, urgencia — ficam
+ * em {@link BloqueioHorario}. Um agendamento precisa caber inteiro em uma
+ * destas janelas.
+ *
+ * <p>Ate a V28 havia tambem o bloqueio recorrente por dia da semana, que
+ * descrevia a mesma semana-padrao pelo lado oposto; a migracao o converteu
+ * em janelas daqui e removeu a tabela.
  */
 @Entity
 @Table(name = "horarios_trabalho")

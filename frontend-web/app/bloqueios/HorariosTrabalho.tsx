@@ -1,15 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { CalendarClock, Clock, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CalendarClock, Clock, Plus, X } from 'lucide-react'
 import { horarioTrabalhoAPI } from '@/lib/horarioTrabalho.service'
 import { DIAS_SEMANA_TRABALHO, HorarioTrabalho } from '@/tipos/horarioTrabalho'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import { useNotificacao } from '@/contexts/ToastContext'
 
-// RF05 — expediente semanal do profissional. É o complemento dos bloqueios:
-// aqui fica quando ele atende; lá, as exceções dentro desse expediente.
-// Sem nenhuma janela cadastrada o backend não restringe os agendamentos.
+// RF05 — a semana-padrão do profissional, e a ÚNICA regra semanal da agenda.
+// Cada dia aceita várias faixas; o que fica entre elas (o almoço, por
+// exemplo) é tempo sem atendimento. Exceções com data — férias, folga num
+// dia, urgência — são as indisponibilidades, na mesma tela, logo abaixo.
+// Sem nenhuma faixa cadastrada o backend não restringe os agendamentos.
 
 const formatarHora = (hora: string) => hora.slice(0, 5)
 
@@ -28,7 +30,7 @@ export default function HorariosTrabalho({
   const [formAberto, setFormAberto] = useState(false)
   const [diasSemana, setDiasSemana] = useState<number[]>([])
   const [horaInicio, setHoraInicio] = useState('08:00')
-  const [horaFim, setHoraFim] = useState('18:00')
+  const [horaFim, setHoraFim] = useState('12:00')
 
   const carregar = useCallback(async () => {
     if (!profissionalUuid) return
@@ -45,6 +47,18 @@ export default function HorariosTrabalho({
   useEffect(() => {
     carregar()
   }, [carregar])
+
+  // Uma linha por dia da semana, com as faixas em ordem de horário.
+  const porDia = useMemo(
+    () =>
+      DIAS_SEMANA_TRABALHO.map(dia => ({
+        ...dia,
+        janelas: horarios
+          .filter(h => h.diaSemana === dia.valor)
+          .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio)),
+      })).filter(dia => dia.janelas.length > 0),
+    [horarios],
+  )
 
   const alternarDia = (dia: number) =>
     setDiasSemana(prev =>
@@ -65,30 +79,41 @@ export default function HorariosTrabalho({
     }
 
     setSalvando(true)
-    try {
-      // Um POST por dia: o endpoint cadastra uma janela por vez.
-      const criadas = await Promise.all(
-        diasSemana.map(dia =>
-          horarioTrabalhoAPI.criar({
-            profissionalUuid,
-            diaSemana: dia,
-            horaInicio: `${horaInicio}:00`,
-            horaFim: `${horaFim}:00`,
-          }),
-        ),
+    // Um POST por dia: o endpoint cadastra uma faixa por vez. allSettled
+    // para não perder as que deram certo quando um dos dias é recusado
+    // (faixa sobreposta a outra já cadastrada, por exemplo).
+    const resultados = await Promise.allSettled(
+      diasSemana.map(dia =>
+        horarioTrabalhoAPI.criar({
+          profissionalUuid,
+          diaSemana: dia,
+          horaInicio: `${horaInicio}:00`,
+          horaFim: `${horaFim}:00`,
+        }),
+      ),
+    )
+    const criadas = resultados
+      .filter(
+        (r): r is PromiseFulfilledResult<HorarioTrabalho> =>
+          r.status === 'fulfilled',
       )
-      setHorarios(prev => [...prev, ...criadas])
+      .map(r => r.value)
+    const falha = resultados.find(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    )
+
+    setHorarios(prev => [...prev, ...criadas])
+    if (falha) {
+      exibirNotificacao(
+        mensagemErro(falha.reason, MENSAGENS.erro.criarHorarioTrabalho),
+        'error',
+      )
+    } else {
       setDiasSemana([])
       setFormAberto(false)
       exibirNotificacao(MENSAGENS.sucesso.horarioTrabalhoCriado, 'success')
-    } catch (err) {
-      exibirNotificacao(
-        mensagemErro(err, MENSAGENS.erro.criarHorarioTrabalho),
-        'error',
-      )
-    } finally {
-      setSalvando(false)
     }
+    setSalvando(false)
   }
 
   const handleExcluir = async (horario: HorarioTrabalho) => {
@@ -107,19 +132,27 @@ export default function HorariosTrabalho({
   if (!profissionalUuid) return null
 
   return (
-    <div className="recorrentes-secao">
-      <div className="recorrentes-titulo">
-        <CalendarClock size={15} strokeWidth={2} />
-        Horários de trabalho
+    <section className="ht-secao">
+      <div className="ht-titulo">
+        <h2>
+          <CalendarClock size={18} strokeWidth={2} />
+          Horário de trabalho
+        </h2>
         <button
           type="button"
           className="ht-btn-adicionar"
           onClick={() => setFormAberto(aberto => !aberto)}
+          aria-expanded={formAberto}
         >
           <Plus size={14} strokeWidth={2} />
-          {formAberto ? 'Cancelar' : 'Adicionar'}
+          {formAberto ? 'Cancelar' : 'Adicionar faixa'}
         </button>
       </div>
+      <p className="ht-ajuda">
+        As faixas em que você atende, toda semana. Para o intervalo de almoço,
+        cadastre duas faixas no mesmo dia — por exemplo, 08:00–12:00 e
+        13:00–18:00.
+      </p>
 
       {formAberto && (
         <form className="ht-form" onSubmit={handleCriar}>
@@ -133,6 +166,7 @@ export default function HorariosTrabalho({
                 }`}
                 onClick={() => alternarDia(dia.valor)}
                 aria-pressed={diasSemana.includes(dia.valor)}
+                title={dia.label}
               >
                 {dia.abrev}
               </button>
@@ -166,37 +200,39 @@ export default function HorariosTrabalho({
 
       {carregando ? (
         <p className="ht-vazio">Carregando...</p>
-      ) : horarios.length === 0 ? (
+      ) : porDia.length === 0 ? (
         <p className="ht-vazio">
-          Nenhum horário definido — o profissional pode ser agendado a qualquer
-          hora.
+          Nenhum horário definido — você pode ser agendado a qualquer hora.
         </p>
       ) : (
-        <div className="recorrentes-lista">
-          {horarios.map(horario => (
-            <div key={horario.id} className="recorrente-item ht-item">
-              <span className="recorrente-dia">
-                {
-                  DIAS_SEMANA_TRABALHO.find(d => d.valor === horario.diaSemana)
-                    ?.label
-                }
-              </span>
-              <span className="recorrente-horario">
-                <Clock size={11} strokeWidth={2} />
-                {formatarHora(horario.horaInicio)} →{' '}
-                {formatarHora(horario.horaFim)}
-              </span>
-              <button
-                className="btn-excluir-bloqueio"
-                onClick={() => handleExcluir(horario)}
-                title="Remover horário de trabalho"
-              >
-                <Trash2 size={15} strokeWidth={1.75} />
-              </button>
+        <div className="ht-lista">
+          {porDia.map(dia => (
+            <div key={dia.valor} className="ht-linha">
+              <span className="ht-dia-nome">{dia.label}</span>
+              <div className="ht-janelas">
+                {dia.janelas.map(janela => (
+                  <span key={janela.id} className="ht-janela">
+                    <Clock size={12} strokeWidth={2} />
+                    {formatarHora(janela.horaInicio)}–
+                    {formatarHora(janela.horaFim)}
+                    <button
+                      type="button"
+                      className="ht-janela-remover"
+                      onClick={() => handleExcluir(janela)}
+                      aria-label={`Remover ${dia.label} ${formatarHora(
+                        janela.horaInicio,
+                      )}–${formatarHora(janela.horaFim)}`}
+                      title="Remover faixa"
+                    >
+                      <X size={13} strokeWidth={2.25} />
+                    </button>
+                  </span>
+                ))}
+              </div>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }

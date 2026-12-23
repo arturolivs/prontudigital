@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import {
   LayoutDashboard,
   Calendar,
-  Ban,
+  CalendarClock,
   Users,
   FileText,
   Stethoscope,
@@ -82,9 +82,9 @@ const BarraLateral = ({
       perfis: ['ROLE_PROFISSIONAL'],
     },
     {
-      rotulo: 'Indisponibilidades',
+      rotulo: 'Disponibilidade',
       caminho: '/bloqueios',
-      icone: Ban,
+      icone: CalendarClock,
       perfis: ['ROLE_PROFISSIONAL'],
     },
     {
