@@ -35,6 +35,11 @@ updates:
       # segue recebendo patches. Subir junto com a troca de LTS do Java.
       - dependency-name: com.github.librepdf:openpdf
         update-types: [version-update:semver-major]
+      # springdoc 3.x é a linha do Spring Boot 4: traz as autoconfigurações do
+      # Boot 4, que colidem com as do 3.5 (BeanDefinitionOverrideException em
+      # todo @SpringBootTest). Sobe junto com a migração para o Boot 4.
+      - dependency-name: org.springdoc:springdoc-openapi-starter-webmvc-ui
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend-web
