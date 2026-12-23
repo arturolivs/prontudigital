@@ -1,0 +1,49 @@
+# ============================================================
+# Origem dos PRs para a main
+#
+# Regra do projeto: nada entra na main sem passar pela develop. A main é
+# o que o CD publica em produção (cd.yml, em push na main); a develop é
+# onde as mudanças se juntam e são testadas antes.
+#
+# Este job reprova todo PR para a main cuja branch de origem não seja a
+# develop — de gente ou de bot (Dependabot incluído). Sozinho ele só
+# sinaliza; quem impede o merge é a proteção da main exigindo este check:
+#
+#   Settings > Branches (ou Rules > Rulesets) > main
+#     - Require a pull request before merging
+#     - Require status checks to pass > "Origem do PR (develop)"
+#     - Block force pushes / Restrict deletions
+#
+# Sem pull_request_target de propósito: o job só lê nomes de branch do
+# evento, não faz checkout nem precisa de segredo, então pull_request
+# basta — e também roda em PR vindo de fork.
+# ============================================================
+name: Origem do PR
+
+on:
+  pull_request:
+    branches: [main]
+    # edited: o PR pode ter a base trocada para a main depois de aberto.
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  origem:
+    name: Origem do PR (develop)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir a branch de origem
+        env:
+          # Via env, nunca interpolado direto no script: o nome da branch
+          # vem de quem abriu o PR.
+          ORIGEM: ${{ github.head_ref }}
+          REPO_ORIGEM: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$ORIGEM" = "develop" ] && [ "$REPO_ORIGEM" = "$REPO" ]; then
+            echo "PR da develop para a main: ok."
+            exit 0
+          fi
+          echo "::error title=Origem do PR::PRs para a main só podem vir da develop deste repositório (origem: '$REPO_ORIGEM:$ORIGEM'). Abra o PR contra a develop e, depois do merge, promova develop -> main."
+          exit 1
