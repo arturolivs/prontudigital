@@ -22,8 +22,9 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<springdoc.version>2.8.6</springdoc.version>
 		<lombok.version>1.18.30</lombok.version>
-		<openpdf.version>1.4.2</openpdf.version>
-		<poi.version>5.5.1</poi.version>
+		<!-- 3.x: última linha em Java 21 (a 4.x exige Java 25). Já usa o pacote org.openpdf. -->
+		<openpdf.version>3.0.8</openpdf.version>
+		<poi.version>6.0.1</poi.version>
 	</properties>
 
 	<dependencies>
