@@ -9,17 +9,8 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   },
-  async redirects() {
-    return [
-      // Redirecionamento da raiz para /dashboard ou /login
-      // (o AuthContext vai lidar com a lógica de redirecionamento)
-      {
-        source: '/',
-        destination: '/dashboard',
-        permanent: false,
-      },
-    ]
-  },
+  // profissional para a tela do ADMIN, e o app instalado (PWA), que sempre
+  // abre pelo start_url "/", caía em "acesso negado".
   // Configurações adicionais que você pode precisar
   images: {
     domains: [], // Adicione domínios para otimização de imagens se necessário
