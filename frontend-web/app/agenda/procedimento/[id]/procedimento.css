@@ -850,7 +850,9 @@
 .proc-campo-input:disabled,
 .proc-campo-select:disabled,
 .proc-campo-textarea:disabled {
-  background: var(--color-bg-surface);
+  /* background-color, não o atalho `background`: ele resetaria repeat/position
+     da seta do select (seletor mais específico), que passaria a se repetir. */
+  background-color: var(--color-bg-surface);
   color: var(--color-text-secondary);
   cursor: not-allowed;
   border-color: var(--color-border);

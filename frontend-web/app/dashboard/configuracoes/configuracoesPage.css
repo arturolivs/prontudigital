@@ -1,6 +1,4 @@
-/* ===== CONFIGURAÇÕES DA CLÍNICA =====
-   Reaproveita .btn-primario / .btn-secundario de usuariosPage.css.
-*/
+/* ===== CONFIGURAÇÕES DA CLÍNICA ===== */
 
 .cfg-page {
   max-width: 900px;
@@ -9,6 +7,53 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.cfg-page .btn-primario,
+.cfg-page .btn-secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.1s;
+}
+
+.cfg-page .btn-primario {
+  border: none;
+  background-color: var(--color-brand);
+  color: var(--color-white);
+}
+
+.cfg-page .btn-primario:hover:not(:disabled) {
+  background-color: var(--color-brand-dark);
+  transform: translateY(-1px);
+}
+
+.cfg-page .btn-secundario {
+  border: 1px solid var(--color-border-control);
+  background-color: var(--color-white);
+  color: var(--color-text-heading);
+  font-weight: 500;
+}
+
+.cfg-page .btn-secundario:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.cfg-page .btn-primario:disabled,
+.cfg-page .btn-secundario:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .cfg-header h1 {
@@ -92,12 +137,14 @@
   flex-wrap: wrap;
 }
 
-.cfg-btn-perigo {
+.cfg-page .btn-secundario.cfg-btn-perigo {
   color: var(--color-error);
   border-color: var(--color-error-border);
 }
 
-.cfg-btn-perigo:hover:not(:disabled) {
+.cfg-page .btn-secundario.cfg-btn-perigo:hover:not(:disabled) {
+  color: var(--color-error);
+  border-color: var(--color-error);
   background: var(--color-error-bg);
 }
 
