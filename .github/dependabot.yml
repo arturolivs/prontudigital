@@ -30,6 +30,11 @@ updates:
       # migração. Patches e minors da linha 3 continuam chegando.
       - dependency-name: org.springframework.boot:spring-boot-starter-parent
         update-types: [version-update:semver-major]
+      # OpenPDF 4.x é compilado para Java 25 (bytecode 69) e o projeto está na
+      # LTS 21: o PR do Dependabot quebrou o build da imagem. A 3.x (Java 21)
+      # segue recebendo patches. Subir junto com a troca de LTS do Java.
+      - dependency-name: com.github.librepdf:openpdf
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend-web
