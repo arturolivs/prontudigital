@@ -14,6 +14,11 @@
   flex: 1;
   transition: margin-left 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
   overflow-y: auto;
+  /* Bloco de contenção dos position: absolute sem ancestral posicionado
+     (ex.: .sr-only do Tailwind). Sem isto eles se ancoram no documento,
+     escapam desta rolagem e esticam a página: aparece uma 2ª barra de
+     rolagem na janela, com área em branco abaixo do conteúdo. */
+  position: relative;
   background-color: var(--color-bg-page);
 }
 
