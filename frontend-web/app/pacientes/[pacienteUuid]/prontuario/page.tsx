@@ -3,8 +3,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
+import { FileDown } from 'lucide-react'
 import { RotaProtegida } from '../../../../components/RotaProtegida'
 import { useAuth } from '../../../../contexts/AuthContext'
+import { useNotificacao } from '@/contexts/ToastContext'
+import { historicoAPI } from '@/lib/historico.service'
+import { erroDeDownload } from '@/lib/download'
+import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import Layout from '@/components/Layout/Layout'
 import PainelPrescricoes from '@/components/PainelProntuario/PainelPrescricoes'
 import PainelAnexos from '@/components/PainelProntuario/PainelAnexos'
@@ -52,6 +57,26 @@ export default function ProntuarioPage() {
   const [nomePaciente, setNomePaciente] = useState<string>(
     nomeQuery || 'Paciente',
   )
+  const [exportando, setExportando] = useState(false)
+  const { exibirNotificacao } = useNotificacao()
+
+  const exportarPdf = async () => {
+    setExportando(true)
+    try {
+      await historicoAPI.exportarPdf(pacienteUuid)
+    } catch (err) {
+      exibirNotificacao(
+        mensagemErro(
+          await erroDeDownload(err),
+          MENSAGENS.erro.exportarProntuario,
+        ),
+        'error',
+        5000,
+      )
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const isAdmin = temPerfil('ROLE_ADMIN')
   const isProfissional = temPerfil('ROLE_PROFISSIONAL')
@@ -80,6 +105,15 @@ export default function ProntuarioPage() {
               <h1 className="pront-titulo">{nomePaciente}</h1>
               <span className="pront-subtitulo">Prontuário</span>
             </div>
+            <button
+              type="button"
+              className="pront-btn-exportar"
+              onClick={exportarPdf}
+              disabled={exportando}
+            >
+              <FileDown size={16} aria-hidden="true" />
+              {exportando ? 'Gerando PDF…' : 'Exportar PDF'}
+            </button>
           </div>
 
           <div

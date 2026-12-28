@@ -8,21 +8,10 @@ import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import '@/components/PainelProntuario/PainelProntuario.css'
 import {
   HistoricoItem,
-  TipoHistorico,
   ROTULO_TIPO,
   CLASSE_TIPO,
   formatarDataHora,
 } from '@/tipos/historico'
-
-type Filtro = 'TODOS' | TipoHistorico
-
-const FILTROS: { id: Filtro; rotulo: string }[] = [
-  { id: 'TODOS', rotulo: 'Tudo' },
-  { id: 'AGENDAMENTO', rotulo: 'Atendimentos' },
-  { id: 'EVOLUCAO', rotulo: 'Evoluções' },
-  { id: 'PRESCRICAO', rotulo: 'Prescrições' },
-  { id: 'ANEXO', rotulo: 'Anexos' },
-]
 
 export default function AbaHistorico({
   pacienteUuid,
@@ -32,7 +21,6 @@ export default function AbaHistorico({
   const [itens, setItens] = useState<HistoricoItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [filtro, setFiltro] = useState<Filtro>('TODOS')
 
   const fetchHistorico = useCallback(async () => {
     try {
@@ -51,9 +39,6 @@ export default function AbaHistorico({
     fetchHistorico()
   }, [fetchHistorico])
 
-  const visiveis =
-    filtro === 'TODOS' ? itens : itens.filter(i => i.tipo === filtro)
-
   return (
     <div className="pront-aba">
       <div className="anx-toolbar">
@@ -64,26 +49,6 @@ export default function AbaHistorico({
           </span>
         </div>
       </div>
-
-      {!loading && !error && itens.length > 0 && (
-        <div
-          className="hist-filtros"
-          role="tablist"
-          aria-label="Filtrar por tipo"
-        >
-          {FILTROS.map(({ id, rotulo }) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={filtro === id}
-              className={`hist-filtro${filtro === id ? ' hist-filtro-ativo' : ''}`}
-              onClick={() => setFiltro(id)}
-            >
-              {rotulo}
-            </button>
-          ))}
-        </div>
-      )}
 
       {loading && (
         <div className="pront-estado">
@@ -110,15 +75,9 @@ export default function AbaHistorico({
         </div>
       )}
 
-      {!loading && !error && itens.length > 0 && visiveis.length === 0 && (
-        <div className="pront-estado">
-          <p>Nenhum registro deste tipo.</p>
-        </div>
-      )}
-
-      {!loading && !error && visiveis.length > 0 && (
+      {!loading && !error && itens.length > 0 && (
         <ol className="hist-timeline">
-          {visiveis.map((item, i) => (
+          {itens.map((item, i) => (
             <li
               key={`${item.tipo}-${item.referenciaUuid ?? i}-${item.data}`}
               className="hist-item"

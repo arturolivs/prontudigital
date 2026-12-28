@@ -62,39 +62,6 @@ const BadgeTipo: React.FC<{ tipo: string }> = ({ tipo }) => {
   )
 }
 
-const CabecalhoData: React.FC<{ chaveData: string; total: number }> = ({
-  chaveData,
-  total,
-}) => {
-  const formatarDataExibicao = (dataStr: string): string => {
-    const data = new Date(dataStr + 'T00:00:00')
-    const hoje = new Date()
-    hoje.setHours(0, 0, 0, 0)
-    const amanha = new Date(hoje)
-    amanha.setDate(amanha.getDate() + 1)
-    if (data.toDateString() === hoje.toDateString()) return 'Hoje'
-    if (data.toDateString() === amanha.toDateString()) return 'Amanhã'
-    return data.toLocaleDateString('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    })
-  }
-
-  return (
-    <div className="date-header">
-      <div className="date-title">
-        <CalendarX size={18} strokeWidth={1.75} />
-        <span>{formatarDataExibicao(chaveData)}</span>
-      </div>
-      <div className="appointment-count">
-        <span className="count-badge">{total}</span>
-        <span className="count-label">agendamento{total !== 1 ? 's' : ''}</span>
-      </div>
-    </div>
-  )
-}
-
 const obterClasseBorda = (tipo: string): string => {
   const mapa: Record<string, string> = {
     AVALIACAO: 'border-status-avaliacao',
@@ -183,24 +150,19 @@ const ListaAgendamentos: React.FC<PropsListaAgendamentos> = ({
 
   return (
     <div className="appointment-list-container">
+      {/* Sem título nem cabeçalho de data: a lista só aparece na visão Dia,
+          e o dia já está na navegação logo acima. */}
       <div className="header">
-        <h1>Agendas</h1>
-        {temAgendamentos && (
-          <div className="total-appointments">
-            Total: {totalAgendamentos} agendamento
-            {totalAgendamentos !== 1 ? 's' : ''}
-          </div>
-        )}
+        <div className="total-appointments">
+          Total: {totalAgendamentos} agendamento
+          {totalAgendamentos !== 1 ? 's' : ''}
+        </div>
       </div>
 
       <div className="dates-container">
         {Object.entries(agendamentosAgrupados).map(
           ([chaveData, agendamentosDoDia]) => (
             <div className="day-container" key={chaveData}>
-              <CabecalhoData
-                chaveData={chaveData}
-                total={agendamentosDoDia.length}
-              />
               <div className="appointments-list">
                 {agendamentosDoDia.map(agendamento => (
                   <div
