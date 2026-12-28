@@ -40,6 +40,7 @@ export const MENSAGENS = {
     carregarHorariosTrabalho: 'Erro ao carregar os horários de trabalho.',
     gerarRelatorio: 'Erro ao gerar o relatório.',
     exportarRelatorio: 'Erro ao exportar o relatório.',
+    exportarProntuario: 'Erro ao exportar o prontuário.',
     carregarAtestados: 'Erro ao carregar os atestados.',
     emitirAtestado: 'Erro ao emitir o atestado.',
     baixarAtestado: 'Não foi possível abrir o atestado.',

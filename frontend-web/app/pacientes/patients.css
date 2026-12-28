@@ -197,20 +197,6 @@
   text-overflow: ellipsis;
 }
 
-.pac-header-meta { display: flex; flex-wrap: wrap; gap: 5px; }
-
-.pac-meta-chip {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 10px;
-}
-
-.pac-chip-avaliacao  { background: var(--color-type-avaliacao-bg-alt);  color: var(--color-success-text); }
-.pac-chip-tratamento { background: var(--color-type-tratamento-bg);      color: var(--color-info-deeper); }
-.pac-chip-realizado  { background: var(--color-success-bg);              color: var(--color-success-deeper); }
-.pac-chip-pendente   { background: var(--color-warning-bg);              color: var(--color-warning-deeper); }
-
 /* ===== LADO DIREITO DO HEADER ===== */
 
 .pac-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }

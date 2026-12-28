@@ -42,6 +42,8 @@ public class PdfBuilder {
             FontFactory.getFont(FontFactory.HELVETICA, 10, COR_TEXTO_SUAVE);
     private static final Font FONTE_SECAO =
             FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.BLACK);
+    private static final Font FONTE_SUBSECAO =
+            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, COR_CABECALHO);
     private static final Font FONTE_TEXTO =
             FontFactory.getFont(FontFactory.HELVETICA, 10, Color.BLACK);
     private static final Font FONTE_TABELA_CABECALHO =
@@ -134,6 +136,17 @@ public class PdfBuilder {
         Paragraph p = new Paragraph(titulo, FONTE_SECAO);
         p.setSpacingBefore(12);
         p.setSpacingAfter(6);
+        return adicionar(p);
+    }
+
+    /**
+     * Titulo de segundo nivel, dentro de uma {@link #secao(String)} — ex.: os
+     * grupos de uma ficha dentro de cada atendimento do prontuario.
+     */
+    public PdfBuilder subsecao(String titulo) {
+        Paragraph p = new Paragraph(titulo, FONTE_SUBSECAO);
+        p.setSpacingBefore(8);
+        p.setSpacingAfter(4);
         return adicionar(p);
     }
 

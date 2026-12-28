@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { RotaProtegida } from '../../components/RotaProtegida'
 import { useAuth } from '../../contexts/AuthContext'
@@ -73,22 +73,6 @@ const CartaoPaciente = ({
 }) => {
   const [expandido, setExpandido] = useState(true)
 
-  const stats = useMemo(() => {
-    const avaliacoes = paciente.agendamentos.filter(
-      a => a.tipo === 'AVALIACAO',
-    ).length
-    const tratamentos = paciente.agendamentos.filter(
-      a => a.tipo === 'TRATAMENTO',
-    ).length
-    const realizados = paciente.agendamentos.filter(
-      a => a.status === 'REALIZADO',
-    ).length
-    const agendados = paciente.agendamentos.filter(
-      a => a.status === 'AGENDADO' || a.status === 'CONFIRMADO',
-    ).length
-    return { avaliacoes, tratamentos, realizados, agendados }
-  }, [paciente.agendamentos])
-
   const ultimoAgendamento = paciente.agendamentos[0]
   const cor = obterCorAvatar(paciente.pacienteUuid)
 
@@ -105,28 +89,6 @@ const CartaoPaciente = ({
 
         <div className="pac-header-info">
           <span className="pac-nome">{paciente.nomePaciente}</span>
-          <div className="pac-header-meta">
-            {stats.avaliacoes > 0 && (
-              <span className="pac-meta-chip pac-chip-avaliacao">
-                {stats.avaliacoes} aval.
-              </span>
-            )}
-            {stats.tratamentos > 0 && (
-              <span className="pac-meta-chip pac-chip-tratamento">
-                {stats.tratamentos} trat.
-              </span>
-            )}
-            {stats.realizados > 0 && (
-              <span className="pac-meta-chip pac-chip-realizado">
-                {stats.realizados} realizado{stats.realizados !== 1 ? 's' : ''}
-              </span>
-            )}
-            {stats.agendados > 0 && (
-              <span className="pac-meta-chip pac-chip-pendente">
-                {stats.agendados} pendente{stats.agendados !== 1 ? 's' : ''}
-              </span>
-            )}
-          </div>
         </div>
 
         <div className="pac-header-right">
