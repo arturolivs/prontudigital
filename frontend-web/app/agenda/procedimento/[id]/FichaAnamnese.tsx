@@ -4,6 +4,7 @@ import { ClipboardList } from 'lucide-react'
 import { Anamnese, AnamneseRequisicao, RedeApoio } from '@/tipos/anamnese'
 import {
   BloqueadoTag,
+  CardRecolhivel,
   CampoSelect,
   CampoSimNao,
   CampoTexto,
@@ -85,12 +86,11 @@ export default function FichaAnamnese({
     valor[campo] as boolean | undefined
 
   return (
-    <div className="proc-card proc-full">
-      <div className="proc-card-header">
-        <ClipboardList size={16} />
-        Anamnese
-        {mostrarBloqueio && <BloqueadoTag />}
-      </div>
+    <CardRecolhivel
+      icone={<ClipboardList size={16} />}
+      titulo="Anamnese"
+      extra={mostrarBloqueio && <BloqueadoTag />}
+    >
       <div className="proc-form">
         <p className="proc-legenda">
           Histórico do paciente, preenchido na avaliação e reaproveitado nas
@@ -409,6 +409,6 @@ export default function FichaAnamnese({
           placeholder={'Nome:\nEspecialidade:\nContato:'}
         />
       </div>
-    </div>
+    </CardRecolhivel>
   )
 }

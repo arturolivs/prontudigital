@@ -175,6 +175,47 @@
   color: var(--color-brand);
 }
 
+/* ── Card recolhível (CardRecolhivel em campos.tsx) ── */
+.proc-card-header--recolhivel {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.proc-card-header--recolhivel:hover {
+  background: var(--color-bg-hover);
+}
+
+.proc-card-header--recolhivel:focus-visible {
+  outline: 2px solid var(--color-brand-light);
+  outline-offset: -2px;
+}
+
+/* O título ocupa a sobra: etiquetas e seta ficam encostadas à direita. */
+.proc-card-titulo {
+  flex: 1;
+  min-width: 0;
+}
+
+.proc-card-chevron {
+  flex-shrink: 0;
+  color: var(--color-neutral-400);
+  transform: rotate(180deg);
+  transition: transform 0.2s ease;
+}
+
+.proc-card--fechado .proc-card-chevron {
+  transform: none;
+}
+
+.proc-card--fechado .proc-card-header--recolhivel {
+  border-bottom: none;
+}
+
 /* ── Lista de informações ──────────────────── */
 .proc-info-lista {
   padding: 0.25rem 0;

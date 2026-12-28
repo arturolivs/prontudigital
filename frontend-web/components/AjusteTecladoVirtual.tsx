@@ -12,8 +12,18 @@ import { useEffect } from 'react'
  * <main> do Layout, o corpo dos modais). Aqui, quando a área visível muda com
  * um campo de texto em foco, ele é trazido para o centro.
  *
+ * Também marca `html.teclado-aberto` enquanto o teclado está à mostra, para o
+ * CSS esconder o que é preso no rodapé (app/globals.css). O foco sozinho não
+ * serve de sinal: o teclado fecha pelo "voltar" do Android ou pelo "OK" do iOS
+ * e o campo continua focado — a barra de ações sumia e não voltava mais.
+ *
  * Só age em telas de toque: no desktop não há teclado virtual.
  */
+
+/** Abaixo desta fração da altura de referência, considera o teclado aberto. */
+const FRACAO_TECLADO_ABERTO = 0.8
+
+const CLASSE_TECLADO_ABERTO = 'teclado-aberto'
 
 const TIPOS_COM_TECLADO = new Set([
   'text',
@@ -45,6 +55,26 @@ export default function AjusteTecladoVirtual() {
 
     let timer: ReturnType<typeof setTimeout> | undefined
 
+    // Altura de referência = a maior área visível já vista nesta largura (sem
+    // teclado). Mudou a largura, girou a tela: recomeça a referência.
+    let larguraRef = 0
+    let alturaRef = 0
+
+    const atualizarTecladoAberto = () => {
+      const largura = window.innerWidth
+      const altura = window.visualViewport?.height ?? window.innerHeight
+      if (largura !== larguraRef) {
+        larguraRef = largura
+        alturaRef = altura
+      } else {
+        alturaRef = Math.max(alturaRef, altura)
+      }
+      const aberto =
+        abreTeclado(document.activeElement) &&
+        altura < alturaRef * FRACAO_TECLADO_ABERTO
+      document.documentElement.classList.toggle(CLASSE_TECLADO_ABERTO, aberto)
+    }
+
     const trazerParaVista = () => {
       const el = document.activeElement
       if (!abreTeclado(el) || estaVisivel(el)) return
@@ -54,6 +84,7 @@ export default function AjusteTecladoVirtual() {
     // O teclado leva ~300 ms para terminar de abrir; o resize da área
     // visível chega durante a animação. Espera assentar antes de rolar.
     const agendar = () => {
+      atualizarTecladoAberto()
       clearTimeout(timer)
       timer = setTimeout(trazerParaVista, 120)
     }
@@ -61,6 +92,7 @@ export default function AjusteTecladoVirtual() {
     // focusin cobre o caso de trocar de campo com o teclado já aberto
     // ("Próximo"), quando a área visível não muda e não há resize.
     const aoFocar = (e: FocusEvent) => {
+      atualizarTecladoAberto()
       if (abreTeclado(e.target as Element)) {
         clearTimeout(timer)
         timer = setTimeout(trazerParaVista, 350)
@@ -70,12 +102,18 @@ export default function AjusteTecladoVirtual() {
     window.visualViewport?.addEventListener('resize', agendar)
     window.addEventListener('resize', agendar)
     document.addEventListener('focusin', aoFocar)
+    // Saiu do campo (tocou fora, escolheu um select): a barra volta na hora,
+    // sem esperar o resize do teclado fechando.
+    document.addEventListener('focusout', atualizarTecladoAberto)
+    atualizarTecladoAberto()
 
     return () => {
       clearTimeout(timer)
       window.visualViewport?.removeEventListener('resize', agendar)
       window.removeEventListener('resize', agendar)
       document.removeEventListener('focusin', aoFocar)
+      document.removeEventListener('focusout', atualizarTecladoAberto)
+      document.documentElement.classList.remove(CLASSE_TECLADO_ABERTO)
     }
   }, [])
 

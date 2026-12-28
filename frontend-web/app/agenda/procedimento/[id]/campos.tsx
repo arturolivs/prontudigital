@@ -1,7 +1,14 @@
 'use client'
 
-import { createContext, useContext, useId } from 'react'
-import { AlertCircle } from 'lucide-react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import { AlertCircle, ChevronDown } from 'lucide-react'
 import { MENSAGENS } from '@/lib/mensagens'
 import { EstadoValidacao } from './validacao'
 
@@ -17,6 +24,78 @@ export function BloqueadoTag() {
     <span className="proc-obs-bloqueado-tag">
       Bloqueado — clique em Iniciar
     </span>
+  )
+}
+
+// ── Card recolhível ──────────────────────────────────────────────
+//
+// Grupo do formulário (Cadastro, Anamnese, seções das fichas…) que abre e
+// fecha pelo cabeçalho, como o card de paciente da tela de Pacientes.
+// Fechado, o conteúdo continua montado (só fica oculto): o que foi digitado
+// não se perde e os painéis (anexos, prescrições…) não recarregam.
+
+const EVENTO_ABRIR_PENDENTES = 'proc:abrir-cards-com-pendencia'
+
+/**
+ * Abre os cards fechados que escondem um campo pendente. Chamar dentro de um
+ * efeito e rolar até o erro só no render seguinte: a abertura é um setState
+ * de cada card, aplicado no mesmo lote do setState de quem chamou.
+ */
+export function abrirCardsComPendencia() {
+  window.dispatchEvent(new Event(EVENTO_ABRIR_PENDENTES))
+}
+
+export function CardRecolhivel({
+  icone,
+  titulo,
+  extra,
+  children,
+}: {
+  icone: React.ReactNode
+  titulo: React.ReactNode
+  /** Etiquetas no cabeçalho, à direita do título (bloqueado, pendências…). */
+  extra?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const [aberto, setAberto] = useState(true)
+  const idCorpo = useId()
+  const corpoRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const aoPedirAbertura = () => {
+      if (corpoRef.current?.querySelector('.proc-campo--erro')) {
+        setAberto(true)
+      }
+    }
+    window.addEventListener(EVENTO_ABRIR_PENDENTES, aoPedirAbertura)
+    return () =>
+      window.removeEventListener(EVENTO_ABRIR_PENDENTES, aoPedirAbertura)
+  }, [])
+
+  return (
+    <div
+      className={`proc-card proc-full${aberto ? '' : ' proc-card--fechado'}`}
+    >
+      <button
+        type="button"
+        className="proc-card-header proc-card-header--recolhivel"
+        onClick={() => setAberto(v => !v)}
+        aria-expanded={aberto}
+        aria-controls={idCorpo}
+      >
+        {icone}
+        <span className="proc-card-titulo">{titulo}</span>
+        {extra}
+        <ChevronDown
+          size={16}
+          className="proc-card-chevron"
+          aria-hidden="true"
+        />
+      </button>
+      <div id={idCorpo} ref={corpoRef} hidden={!aberto}>
+        {children}
+      </div>
+    </div>
   )
 }
 

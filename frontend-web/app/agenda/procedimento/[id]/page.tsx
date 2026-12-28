@@ -54,7 +54,9 @@ import PainelAnexos from '@/components/PainelProntuario/PainelAnexos'
 import PainelPrescricoes from '@/components/PainelProntuario/PainelPrescricoes'
 import PainelAtestados from '@/components/PainelProntuario/PainelAtestados'
 import {
+  abrirCardsComPendencia,
   BloqueadoTag,
+  CardRecolhivel,
   Campo,
   CampoEscala,
   CampoSelect,
@@ -708,15 +710,26 @@ export default function ProcedimentoPage({
   // os campos faltantes ficam marcados; cada nova tentativa rola até o
   // primeiro deles de novo.
   const [tentativasFinalizar, setTentativasFinalizar] = useState(0)
+  // Rolar até o pendente é um passo à parte: antes, os cards recolhidos que o
+  // escondem precisam abrir — num elemento oculto, scrollIntoView não faz nada.
+  const [rolagensAtePendente, setRolagensAtePendente] = useState(0)
 
   useEffect(() => {
     if (tentativasFinalizar === 0) return
+    // A abertura dos cards e este setState saem no mesmo lote: no render
+    // seguinte, quando o efeito abaixo roda, os cards já estão abertos.
+    abrirCardsComPendencia()
+    setRolagensAtePendente(n => n + 1)
+  }, [tentativasFinalizar])
+
+  useEffect(() => {
+    if (rolagensAtePendente === 0) return
     const primeiro = document.querySelector('.proc-campo--erro')
     primeiro?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     primeiro
       ?.querySelector<HTMLElement>('input, select, textarea')
       ?.focus({ preventScroll: true })
-  }, [tentativasFinalizar])
+  }, [rolagensAtePendente])
   const [modalAberto, setModalAberto] = useState(false)
 
   // Cadastro do paciente (RF04). Guarda o id numérico porque o agendamento só
@@ -1280,12 +1293,11 @@ export default function ProcedimentoPage({
                 {ehTratamento ? (
                   <ValidacaoFicha estado={validacaoCurativo}>
                     {/* 1. Avaliação diária da ferida */}
-                    <div className="proc-card proc-full">
-                      <div className="proc-card-header">
-                        <Eye size={16} />
-                        1. Avaliação diária da ferida
-                        {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                      </div>
+                    <CardRecolhivel
+                      icone={<Eye size={16} />}
+                      titulo="1. Avaliação diária da ferida"
+                      extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                    >
                       <div className="proc-form">
                         <p className="proc-legenda">
                           <strong>Legenda TIME</strong>
@@ -1425,15 +1437,14 @@ export default function ProcedimentoPage({
                           />
                         </Campo>
                       </div>
-                    </div>
+                    </CardRecolhivel>
 
                     {/* 2. Intervenções realizadas */}
-                    <div className="proc-card proc-full">
-                      <div className="proc-card-header">
-                        <Scissors size={16} />
-                        2. Intervenções realizadas
-                        {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                      </div>
+                    <CardRecolhivel
+                      icone={<Scissors size={16} />}
+                      titulo="2. Intervenções realizadas"
+                      extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                    >
                       <div className="proc-form">
                         <LinhaObservacao
                           rotulo="Limpeza/Irrigação"
@@ -1481,15 +1492,14 @@ export default function ProcedimentoPage({
                           maxLength={LIMITE_TEXTO_LONGO}
                         />
                       </div>
-                    </div>
+                    </CardRecolhivel>
 
                     {/* 3. Avaliação da evolução */}
-                    <div className="proc-card proc-full">
-                      <div className="proc-card-header">
-                        <BookOpen size={16} />
-                        3. Avaliação da evolução
-                        {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                      </div>
+                    <CardRecolhivel
+                      icone={<BookOpen size={16} />}
+                      titulo="3. Avaliação da evolução"
+                      extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                    >
                       <div className="proc-form">
                         <CampoSelect<AvaliacaoEvolucao>
                           label="Evolução"
@@ -1511,15 +1521,14 @@ export default function ProcedimentoPage({
                           />
                         </Campo>
                       </div>
-                    </div>
+                    </CardRecolhivel>
 
                     {/* 4. Plano / ações futuras */}
-                    <div className="proc-card proc-full">
-                      <div className="proc-card-header">
-                        <MessageSquare size={16} />
-                        4. Plano / ações futuras
-                        {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                      </div>
+                    <CardRecolhivel
+                      icone={<MessageSquare size={16} />}
+                      titulo="4. Plano / ações futuras"
+                      extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                    >
                       <div className="proc-form">
                         <p className="proc-legenda">
                           Preencher a observação equivale a marcar a ação.
@@ -1561,7 +1570,7 @@ export default function ProcedimentoPage({
                           maxLength={LIMITE_TEXTO_CURTO}
                         />
                       </div>
-                    </div>
+                    </CardRecolhivel>
                   </ValidacaoFicha>
                 ) : (
                   /* Avaliação: Anamnese + Ficha de Evolução de Enfermagem */
@@ -1590,44 +1599,41 @@ export default function ProcedimentoPage({
                     seu endpoint, por paciente e não por agendamento. Seguem o
                     bloqueio das fichas — só com a consulta iniciada — para que
                     o registro clínico continue amarrado ao atendimento. */}
-                <div className="proc-card proc-full">
-                  <div className="proc-card-header">
-                    <Paperclip size={16} />
-                    Anexos e exames
-                    {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                  </div>
+                <CardRecolhivel
+                  icone={<Paperclip size={16} />}
+                  titulo="Anexos e exames"
+                  extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                >
                   <PainelAnexos
                     pacienteUuid={agendamento.pacienteUuid}
                     desabilitado={!podeEditar}
                     variante="card"
                   />
-                </div>
+                </CardRecolhivel>
 
-                <div className="proc-card proc-full">
-                  <div className="proc-card-header">
-                    <Pill size={16} />
-                    Prescrições
-                    {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                  </div>
+                <CardRecolhivel
+                  icone={<Pill size={16} />}
+                  titulo="Prescrições"
+                  extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                >
                   <PainelPrescricoes
                     pacienteUuid={agendamento.pacienteUuid}
                     desabilitado={!podeEditar}
                     variante="card"
                   />
-                </div>
+                </CardRecolhivel>
 
-                <div className="proc-card proc-full">
-                  <div className="proc-card-header">
-                    <FileSignature size={16} />
-                    Atestados
-                    {!podeEditar && !jaRealizado && <BloqueadoTag />}
-                  </div>
+                <CardRecolhivel
+                  icone={<FileSignature size={16} />}
+                  titulo="Atestados"
+                  extra={!podeEditar && !jaRealizado && <BloqueadoTag />}
+                >
                   <PainelAtestados
                     pacienteUuid={agendamento.pacienteUuid}
                     desabilitado={!podeEditar}
                     variante="card"
                   />
-                </div>
+                </CardRecolhivel>
               </div>
 
               {/* Barra de ações */}
