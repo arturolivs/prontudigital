@@ -8,7 +8,13 @@ import {
   mascaraTelefone,
   somenteDigitos,
 } from '@/lib/mascaras'
-import { Campo, CampoTexto, MudancaCampo, SubSecao } from './campos'
+import {
+  Campo,
+  CampoTexto,
+  CardRecolhivel,
+  MudancaCampo,
+  SubSecao,
+} from './campos'
 
 // ── Cadastro do paciente ─────────────────────────────────────────
 //
@@ -133,17 +139,18 @@ export default function CadastroPaciente({
   const pendentes = camposPendentes(form)
 
   return (
-    <div className="proc-card proc-full">
-      <div className="proc-card-header">
-        <UserCog size={16} />
-        Cadastro do paciente
-        {!carregando && pendentes > 0 && (
+    <CardRecolhivel
+      icone={<UserCog size={16} />}
+      titulo="Cadastro do paciente"
+      extra={
+        !carregando &&
+        pendentes > 0 && (
           <span className="proc-cadastro-pendente">
             {pendentes} campo{pendentes !== 1 ? 's' : ''} a completar
           </span>
-        )}
-      </div>
-
+        )
+      }
+    >
       {carregando ? (
         <div className="proc-cadastro-carregando">
           <div className="proc-spinner" />
@@ -268,6 +275,6 @@ export default function CadastroPaciente({
           </div>
         </div>
       )}
-    </div>
+    </CardRecolhivel>
   )
 }
