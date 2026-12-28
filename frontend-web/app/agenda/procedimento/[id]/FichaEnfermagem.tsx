@@ -15,6 +15,7 @@ import {
 } from '@/tipos/agendamento'
 import {
   BloqueadoTag,
+  CardRecolhivel,
   CampoEscala,
   CampoNumero,
   CampoSelect,
@@ -192,12 +193,11 @@ export default function FichaEnfermagem({
   return (
     <>
       {/* 1. Dados da avaliação */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <ClipboardCheck size={16} />
-          1. Dados da avaliação
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<ClipboardCheck size={16} />}
+        titulo="1. Dados da avaliação"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <div className="proc-form-grid">
             <CampoTexto
@@ -271,15 +271,14 @@ export default function FichaEnfermagem({
             disabled={desabilitado}
           />
         </div>
-      </div>
+      </CardRecolhivel>
 
       {/* 2. Avaliação da ferida (TIME) */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <Eye size={16} />
-          2. Avaliação da ferida
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<Eye size={16} />}
+        titulo="2. Avaliação da ferida"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <p className="proc-legenda">
             <strong>Modelo TIME</strong> — European Wound Management
@@ -470,15 +469,14 @@ export default function FichaEnfermagem({
             />
           </div>
         </div>
-      </div>
+      </CardRecolhivel>
 
       {/* 3. Diagnósticos de enfermagem */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <Activity size={16} />
-          3. Diagnósticos de enfermagem
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<Activity size={16} />}
+        titulo="3. Diagnósticos de enfermagem"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <div className="proc-check-grid">
             <CheckItem
@@ -519,15 +517,14 @@ export default function FichaEnfermagem({
             disabled={desabilitado}
           />
         </div>
-      </div>
+      </CardRecolhivel>
 
       {/* 4. Conduta realizada */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <Scissors size={16} />
-          4. Conduta realizada
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<Scissors size={16} />}
+        titulo="4. Conduta realizada"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <div className="proc-form-grid">
             <CampoSelect<TipoLimpeza>
@@ -585,15 +582,14 @@ export default function FichaEnfermagem({
             disabled={desabilitado}
           />
         </div>
-      </div>
+      </CardRecolhivel>
 
       {/* 5. Avaliação da evolução */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <BookOpen size={16} />
-          5. Avaliação da evolução
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<BookOpen size={16} />}
+        titulo="5. Avaliação da evolução"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <div className="proc-form-grid">
             <CampoSelect<AvaliacaoEvolucao>
@@ -619,15 +615,14 @@ export default function FichaEnfermagem({
             disabled={desabilitado}
           />
         </div>
-      </div>
+      </CardRecolhivel>
 
       {/* 6. Plano */}
-      <div className="proc-card proc-full">
-        <div className="proc-card-header">
-          <ClipboardCheck size={16} />
-          6. Plano
-          {mostrarBloqueio && <BloqueadoTag />}
-        </div>
+      <CardRecolhivel
+        icone={<ClipboardCheck size={16} />}
+        titulo="6. Plano"
+        extra={mostrarBloqueio && <BloqueadoTag />}
+      >
         <div className="proc-form">
           <div className="proc-check-grid">
             <CheckItem
@@ -670,7 +665,7 @@ export default function FichaEnfermagem({
             step="1"
           />
         </div>
-      </div>
+      </CardRecolhivel>
     </>
   )
 }
