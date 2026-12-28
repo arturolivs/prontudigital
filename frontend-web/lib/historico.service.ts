@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { setupRefreshInterceptor } from './auth.service'
+import { salvarArquivo } from './download'
 import { HistoricoItem } from '../tipos/historico'
 
 const API_BASE_URL =
@@ -16,5 +17,16 @@ export const historicoAPI = {
       `/pacientes/${pacienteUuid}/historico`,
     )
     return response.data
+  },
+
+  /**
+   * Prontuário completo em PDF: cadastro, anamnese, atendimentos com as
+   * fichas de evolução, prescrições, atestados e lista de anexos.
+   */
+  exportarPdf: async (pacienteUuid: string): Promise<void> => {
+    const response = await api.get(`/pacientes/${pacienteUuid}/pdf`, {
+      responseType: 'blob',
+    })
+    salvarArquivo(response, `prontuario_${pacienteUuid}`)
   },
 }
