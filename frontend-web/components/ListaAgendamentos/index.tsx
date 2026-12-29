@@ -1,6 +1,9 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { AlertTriangle, CalendarX, Clock, Timer } from 'lucide-react'
 import './listaAgendamentos.styles.css'
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 import { Agendamento } from '@/tipos/agendamento'
 import { nomeProcedimento } from '@/tipos/TipoProcedimento'
 import { ROTULO_LOCAL_ATENDIMENTO } from '@/tipos/LocalAtendimento'
@@ -76,15 +79,39 @@ const ListaAgendamentos: React.FC<PropsListaAgendamentos> = ({
   erro = null,
   onAgendamentoClick,
 }) => {
+  // Paginação no navegador: a agenda já traz o dia inteiro. Quem usa a lista
+  // passa key={dia}, então trocar de dia volta para a página 1; recarregar o
+  // mesmo dia mantém a página (limitada ao novo total).
+  const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
+
   const formatarHora = (dataString: string): string =>
     new Date(dataString).toLocaleTimeString('pt-BR', {
       hour: '2-digit',
       minute: '2-digit',
     })
 
+  const ordenados = useMemo(
+    () =>
+      [...agendamentos].sort(
+        (a, b) =>
+          new Date(a.inicioEm).getTime() - new Date(b.inicioEm).getTime(),
+      ),
+    [agendamentos],
+  )
+
+  const totalPaginas = Math.max(1, Math.ceil(ordenados.length / itensPorPagina))
+  const pagina = Math.min(paginaAtual, totalPaginas)
+
   const agendamentosAgrupados = useMemo(() => {
+    const daPagina = ordenados.slice(
+      (pagina - 1) * itensPorPagina,
+      pagina * itensPorPagina,
+    )
     const agrupados: AgendamentosAgrupados = {}
-    agendamentos.forEach(a => {
+    daPagina.forEach(a => {
       const chave = new Date(a.inicioEm).toISOString().split('T')[0]
       if (!agrupados[chave]) agrupados[chave] = []
       agrupados[chave].push(a)
@@ -98,7 +125,7 @@ const ListaAgendamentos: React.FC<PropsListaAgendamentos> = ({
       )
     })
     return resultado
-  }, [agendamentos])
+  }, [ordenados, pagina, itensPorPagina])
 
   const temAgendamentos = Object.keys(agendamentosAgrupados).length > 0
 
@@ -230,6 +257,19 @@ const ListaAgendamentos: React.FC<PropsListaAgendamentos> = ({
           ),
         )}
       </div>
+
+      <PaginacaoTabela
+        pagina={pagina}
+        totalPaginas={totalPaginas}
+        totalItens={totalAgendamentos}
+        itensPorPagina={itensPorPagina}
+        onMudar={setPaginaAtual}
+        onMudarItensPorPagina={quantidade => {
+          setItensPorPagina(quantidade)
+          setPaginaAtual(1)
+        }}
+        rotuloItens="agendamentos"
+      />
     </div>
   )
 }

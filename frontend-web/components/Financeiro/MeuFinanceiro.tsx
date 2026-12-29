@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import BotoesExportacao from './BotoesExportacao'
 import CartoesTotais from './CartoesTotais'
 import FiltrosFinanceiro from './FiltrosFinanceiro'
-import Paginacao from './Paginacao'
+import PaginacaoTabela from '@/components/PaginacaoTabela'
 import TabelaLancamentos from './TabelaLancamentos'
 import { useNotificacao } from '@/contexts/ToastContext'
 import { financeiroAPI } from '@/lib/financeiro.service'
@@ -20,7 +20,8 @@ import {
 } from '@/tipos/financeiro'
 import './Financeiro.css'
 
-const ITENS_POR_PAGINA = 20
+/** Livro-caixa: 20 por página de início, como antes do seletor. */
+const ITENS_POR_PAGINA_INICIAL = 20
 
 const filtrosIniciais = (): Filtros => ({
   inicio: primeiroDiaDoMesLocal(),
@@ -39,7 +40,9 @@ export default function MeuFinanceiro() {
 
   const [rascunho, setRascunho] = useState<Filtros>(filtrosIniciais)
   const [filtros, setFiltros] = useState<Filtros>(filtrosIniciais)
+  // Página a partir de 0, como no backend.
   const [pagina, setPagina] = useState(0)
+  const [itensPorPagina, setItensPorPagina] = useState(ITENS_POR_PAGINA_INICIAL)
   const [listagem, setListagem] = useState<ListagemFinanceira | null>(null)
   const [carregando, setCarregando] = useState(true)
 
@@ -47,7 +50,7 @@ export default function MeuFinanceiro() {
     setCarregando(true)
     try {
       setListagem(
-        await financeiroAPI.listarMeus(filtros, pagina, ITENS_POR_PAGINA),
+        await financeiroAPI.listarMeus(filtros, pagina, itensPorPagina),
       )
     } catch (err) {
       exibirNotificacao(
@@ -58,7 +61,7 @@ export default function MeuFinanceiro() {
     } finally {
       setCarregando(false)
     }
-  }, [filtros, pagina, exibirNotificacao])
+  }, [filtros, pagina, itensPorPagina, exibirNotificacao])
 
   useEffect(() => {
     carregar()
@@ -104,11 +107,17 @@ export default function MeuFinanceiro() {
         {listagem ? (
           <>
             <TabelaLancamentos lancamentos={listagem.content} />
-            <Paginacao
-              pagina={listagem.number}
-              totalPaginas={listagem.totalPages}
+            <PaginacaoTabela
+              pagina={listagem.number + 1}
+              totalPaginas={Math.max(1, listagem.totalPages)}
               totalItens={listagem.totalElements}
-              onMudar={setPagina}
+              itensPorPagina={itensPorPagina}
+              onMudar={p => setPagina(p - 1)}
+              onMudarItensPorPagina={quantidade => {
+                setItensPorPagina(quantidade)
+                setPagina(0)
+              }}
+              rotuloItens="lançamentos"
               desabilitada={carregando}
             />
           </>
