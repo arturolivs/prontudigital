@@ -10,24 +10,18 @@ import './usuariosPage.css'
 import { useNotificacao } from '@/contexts/ToastContext'
 import FormularioUsuarioModal from '@/components/FormularioUsuarioModal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
+import PaginacaoTabela from '@/components/PaginacaoTabela'
 
 const ITENS_POR_PAGINA = 10
-
-function gerarPaginas(total: number, atual: number): (number | string)[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-  const paginas: (number | string)[] = [1]
-  if (atual > 3) paginas.push('...')
-  for (let i = Math.max(2, atual - 1); i <= Math.min(total - 1, atual + 1); i++)
-    paginas.push(i)
-  if (atual < total - 2) paginas.push('...')
-  paginas.push(total)
-  return paginas
-}
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [totalPaginas, setTotalPaginas] = useState(1)
+  const [totalItens, setTotalItens] = useState(0)
+  // Só a primeira carga troca a tela pelo spinner; nas trocas de página a
+  // tabela continua visível e a paginação fica desabilitada.
   const [loading, setLoading] = useState(true)
+  const [carregandoPagina, setCarregandoPagina] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null)
   const [confirmacao, setConfirmacao] = useState<{
@@ -40,17 +34,19 @@ export default function UsuariosPage() {
 
   const fetchUsuarios = async (pagina: number) => {
     try {
-      setLoading(true)
+      setCarregandoPagina(true)
       const data = await usuariosAPI.listarUsuarios(
         pagina - 1,
         ITENS_POR_PAGINA,
       )
       setUsuarios(data.content)
       setTotalPaginas(Math.max(1, data.totalPages))
+      setTotalItens(data.totalElements)
     } catch (error) {
       exibirNotificacao(MENSAGENS.erro.carregarUsuarios, 'error', 6000)
     } finally {
       setLoading(false)
+      setCarregandoPagina(false)
     }
   }
 
@@ -167,8 +163,6 @@ export default function UsuariosPage() {
     }
   }
 
-  const paginaValida = Math.min(paginaAtual, totalPaginas)
-
   if (loading) {
     return (
       <div className="loading-container">
@@ -259,41 +253,15 @@ export default function UsuariosPage() {
         </table>
       </div>
 
-      {totalPaginas > 1 && (
-        <div className="paginacao">
-          <button
-            className="paginacao-btn"
-            onClick={() => setPaginaAtual(prev => Math.max(1, prev - 1))}
-            disabled={paginaValida === 1}
-          >
-            ← Anterior
-          </button>
-          {gerarPaginas(totalPaginas, paginaValida).map((p, i) =>
-            typeof p === 'string' ? (
-              <span key={`ellipsis-${i}`} className="paginacao-ellipsis">
-                …
-              </span>
-            ) : (
-              <button
-                key={`page-${p}`}
-                className={`paginacao-btn paginacao-num${paginaValida === p ? ' paginacao-ativa' : ''}`}
-                onClick={() => setPaginaAtual(p)}
-              >
-                {p}
-              </button>
-            ),
-          )}
-          <button
-            className="paginacao-btn"
-            onClick={() =>
-              setPaginaAtual(prev => Math.min(totalPaginas, prev + 1))
-            }
-            disabled={paginaValida === totalPaginas}
-          >
-            Próximo →
-          </button>
-        </div>
-      )}
+      <PaginacaoTabela
+        pagina={Math.min(paginaAtual, totalPaginas)}
+        totalPaginas={totalPaginas}
+        totalItens={totalItens}
+        itensPorPagina={ITENS_POR_PAGINA}
+        onMudar={setPaginaAtual}
+        rotuloItens="usuários"
+        desabilitada={carregandoPagina}
+      />
 
       {modalOpen && (
         <FormularioUsuarioModal
