@@ -12,6 +12,7 @@ import FormularioUsuarioModal from '@/components/FormularioUsuarioModal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 
 export default function UsuariosPage() {
@@ -38,7 +39,10 @@ export default function UsuariosPage() {
   const fetchUsuarios = async (pagina: number) => {
     try {
       setCarregandoPagina(true)
-      const data = await usuariosAPI.listarUsuarios(pagina - 1, itensPorPagina)
+      const data = await usuariosAPI.listarUsuarios(
+        pagina - 1,
+        tamanhoDaPagina(itensPorPagina),
+      )
       setUsuarios(data.content)
       setTotalPaginas(Math.max(1, data.totalPages))
       setTotalItens(data.totalElements)

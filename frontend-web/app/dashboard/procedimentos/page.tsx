@@ -6,6 +6,7 @@ import Modal from '@/components/Modal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 import { procedimentoAPI } from '@/lib/procedimento.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
@@ -168,12 +169,12 @@ export default function ProcedimentosPage() {
   // última página, a página atual recua sozinha.
   const totalPaginas = Math.max(
     1,
-    Math.ceil(procedimentos.length / itensPorPagina),
+    Math.ceil(procedimentos.length / tamanhoDaPagina(itensPorPagina)),
   )
   const pagina = Math.min(paginaAtual, totalPaginas)
   const procedimentosDaPagina = procedimentos.slice(
-    (pagina - 1) * itensPorPagina,
-    pagina * itensPorPagina,
+    (pagina - 1) * tamanhoDaPagina(itensPorPagina),
+    pagina * tamanhoDaPagina(itensPorPagina),
   )
 
   if (loading) {
