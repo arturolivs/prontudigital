@@ -12,6 +12,7 @@ import {
   obterIniciais,
 } from '@/lib/paciente-ui'
 import Layout from '@/components/Layout/Layout'
+import PaginacaoTabela from '@/components/PaginacaoTabela'
 import './patients.css'
 import { AgendamentoView, PacienteAgendamentosDTO } from '@/tipos/agendamento'
 
@@ -137,17 +138,6 @@ const CartaoPaciente = ({
 
 const ITENS_POR_PAGINA = 10
 
-function gerarPaginas(total: number, atual: number): (number | string)[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-  const paginas: (number | string)[] = [1]
-  if (atual > 3) paginas.push('...')
-  for (let i = Math.max(2, atual - 1); i <= Math.min(total - 1, atual + 1); i++)
-    paginas.push(i)
-  if (atual < total - 2) paginas.push('...')
-  paginas.push(total)
-  return paginas
-}
-
 export default function PacientesPage() {
   const { usuario, temPerfil } = useAuth()
   const [pacientes, setPacientes] = useState<PacienteAgendamentosDTO[]>([])
@@ -206,8 +196,6 @@ export default function PacientesPage() {
     filtroStatus,
     fetchPacientes,
   ])
-
-  const paginaValida = Math.min(paginaAtual, totalPaginas)
 
   if (!usuario || !hasRequiredRole) {
     return (
@@ -339,46 +327,14 @@ export default function PacientesPage() {
                 ))}
               </div>
 
-              {totalPaginas > 1 && (
-                <div className="paginacao">
-                  <button
-                    className="paginacao-btn"
-                    onClick={() =>
-                      setPaginaAtual(prev => Math.max(1, prev - 1))
-                    }
-                    disabled={paginaValida === 1}
-                  >
-                    ← Anterior
-                  </button>
-                  {gerarPaginas(totalPaginas, paginaValida).map((p, i) =>
-                    typeof p === 'string' ? (
-                      <span
-                        key={`ellipsis-${i}`}
-                        className="paginacao-ellipsis"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={`page-${p}`}
-                        className={`paginacao-btn paginacao-num${paginaValida === p ? ' paginacao-ativa' : ''}`}
-                        onClick={() => setPaginaAtual(p)}
-                      >
-                        {p}
-                      </button>
-                    ),
-                  )}
-                  <button
-                    className="paginacao-btn"
-                    onClick={() =>
-                      setPaginaAtual(prev => Math.min(totalPaginas, prev + 1))
-                    }
-                    disabled={paginaValida === totalPaginas}
-                  >
-                    Próximo →
-                  </button>
-                </div>
-              )}
+              <PaginacaoTabela
+                pagina={Math.min(paginaAtual, totalPaginas)}
+                totalPaginas={totalPaginas}
+                totalItens={totalPacientes}
+                itensPorPagina={ITENS_POR_PAGINA}
+                onMudar={setPaginaAtual}
+                rotuloItens="pacientes"
+              />
             </>
           )}
         </div>
