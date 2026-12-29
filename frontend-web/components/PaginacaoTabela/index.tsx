@@ -2,16 +2,37 @@
 
 import './PaginacaoTabela.css'
 
-/** Quantidades oferecidas no seletor; a primeira é o padrão das telas. */
-export const OPCOES_ITENS_POR_PAGINA = [10, 20, 50] as const
-export const ITENS_POR_PAGINA_PADRAO = OPCOES_ITENS_POR_PAGINA[0]
+/** Valor da opção "Todos" no seletor de itens por página. */
+export const TODOS = 0
+
+/**
+ * Página pedida quando a opção é "Todos": o limite padrão do Spring
+ * (spring.data.web.pageable.max-page-size). Endpoints com limite menor, como
+ * o financeiro (100), devolvem páginas menores e a paginação continua valendo.
+ */
+export const TAMANHO_TODOS = 2000
+
+/** Quantidades oferecidas no seletor. */
+export const OPCOES_ITENS_POR_PAGINA = [5, 10, 20, 50, TODOS] as const
+export const ITENS_POR_PAGINA_PADRAO = 10
+
+/** Tamanho de página a usar na consulta ou no recorte da lista. */
+export function tamanhoDaPagina(itensPorPagina: number): number {
+  return itensPorPagina === TODOS ? TAMANHO_TODOS : itensPorPagina
+}
 
 interface Props {
   /** Página atual, a partir de 1. */
   pagina: number
   totalPaginas: number
   totalItens: number
+  /** Opção do seletor; TODOS para todos. */
   itensPorPagina: number
+  /**
+   * Tamanho real da página, quando a fonte pode devolver menos que o pedido
+   * (o backend limita). Por padrão, tamanhoDaPagina(itensPorPagina).
+   */
+  tamanhoPagina?: number
   onMudar: (pagina: number) => void
   /** Troca a quantidade por página; a tela deve voltar para a página 1. */
   onMudarItensPorPagina: (quantidade: number) => void
@@ -42,13 +63,15 @@ export default function PaginacaoTabela({
   totalPaginas,
   totalItens,
   itensPorPagina,
+  tamanhoPagina,
   onMudar,
   onMudarItensPorPagina,
   rotuloItens,
   desabilitada = false,
 }: Props) {
-  const inicio = totalItens === 0 ? 0 : (pagina - 1) * itensPorPagina + 1
-  const fim = Math.min(pagina * itensPorPagina, totalItens)
+  const tamanho = tamanhoPagina || tamanhoDaPagina(itensPorPagina)
+  const inicio = totalItens === 0 ? 0 : (pagina - 1) * tamanho + 1
+  const fim = Math.min(pagina * tamanho, totalItens)
 
   return (
     <div className="tab-pag">
@@ -65,7 +88,7 @@ export default function PaginacaoTabela({
           >
             {OPCOES_ITENS_POR_PAGINA.map(n => (
               <option key={n} value={n}>
-                {n}
+                {n === TODOS ? 'Todos' : n}
               </option>
             ))}
           </select>

@@ -14,6 +14,7 @@ import {
 import Layout from '@/components/Layout/Layout'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 import './patients.css'
 import { AgendamentoView, PacienteAgendamentosDTO } from '@/tipos/agendamento'
@@ -169,7 +170,7 @@ export default function PacientesPage() {
           buscaAtual,
           statusAtual,
           pagina - 1,
-          itensPorPagina,
+          tamanhoDaPagina(itensPorPagina),
         )
         setPacientes(data.content)
         setTotalPaginas(Math.max(1, data.totalPages))

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import BotoesExportacao from './BotoesExportacao'
 import CartoesTotais from './CartoesTotais'
 import FiltrosFinanceiro from './FiltrosFinanceiro'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
+import PaginacaoTabela, { tamanhoDaPagina } from '@/components/PaginacaoTabela'
 import TabelaLancamentos from './TabelaLancamentos'
 import { useNotificacao } from '@/contexts/ToastContext'
 import { financeiroAPI } from '@/lib/financeiro.service'
@@ -50,7 +50,11 @@ export default function MeuFinanceiro() {
     setCarregando(true)
     try {
       setListagem(
-        await financeiroAPI.listarMeus(filtros, pagina, itensPorPagina),
+        await financeiroAPI.listarMeus(
+          filtros,
+          pagina,
+          tamanhoDaPagina(itensPorPagina),
+        ),
       )
     } catch (err) {
       exibirNotificacao(
@@ -112,6 +116,7 @@ export default function MeuFinanceiro() {
               totalPaginas={Math.max(1, listagem.totalPages)}
               totalItens={listagem.totalElements}
               itensPorPagina={itensPorPagina}
+              tamanhoPagina={listagem.size}
               onMudar={p => setPagina(p - 1)}
               onMudarItensPorPagina={quantidade => {
                 setItensPorPagina(quantidade)
