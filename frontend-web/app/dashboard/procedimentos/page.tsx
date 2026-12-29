@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import Modal from '@/components/Modal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
+import PaginacaoTabela from '@/components/PaginacaoTabela'
 import { procedimentoAPI } from '@/lib/procedimento.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import { Procedimento, ProcedimentoRequisicao } from '@/tipos/procedimento'
@@ -17,6 +18,8 @@ interface FormularioProcedimento {
   duracaoPadraoMinutos: string
   ativo: boolean
 }
+
+const ITENS_POR_PAGINA = 10
 
 const formVazio: FormularioProcedimento = {
   nome: '',
@@ -36,6 +39,7 @@ export default function ProcedimentosPage() {
     mensagem: string
     acao: () => void
   } | null>(null)
+  const [paginaAtual, setPaginaAtual] = useState(1)
   const { exibirNotificacao } = useNotificacao()
 
   const fetchProcedimentos = async () => {
@@ -156,6 +160,19 @@ export default function ProcedimentosPage() {
     })
   }
 
+  // O catálogo é pequeno e a mesma lista abastece os selects do agendamento:
+  // paginado aqui, sem endpoint próprio. Depois de uma exclusão que esvazia a
+  // última página, a página atual recua sozinha.
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(procedimentos.length / ITENS_POR_PAGINA),
+  )
+  const pagina = Math.min(paginaAtual, totalPaginas)
+  const procedimentosDaPagina = procedimentos.slice(
+    (pagina - 1) * ITENS_POR_PAGINA,
+    pagina * ITENS_POR_PAGINA,
+  )
+
   if (loading) {
     return (
       <div className="loading-container">
@@ -186,7 +203,7 @@ export default function ProcedimentosPage() {
             </tr>
           </thead>
           <tbody>
-            {procedimentos.map(p => (
+            {procedimentosDaPagina.map(p => (
               <tr key={p.id}>
                 <td>{p.nome}</td>
                 <td>{p.descricao || '—'}</td>
@@ -234,6 +251,15 @@ export default function ProcedimentosPage() {
           </tbody>
         </table>
       </div>
+
+      <PaginacaoTabela
+        pagina={pagina}
+        totalPaginas={totalPaginas}
+        totalItens={procedimentos.length}
+        itensPorPagina={ITENS_POR_PAGINA}
+        onMudar={setPaginaAtual}
+        rotuloItens="procedimentos"
+      />
 
       {modalOpen && (
         <Modal
