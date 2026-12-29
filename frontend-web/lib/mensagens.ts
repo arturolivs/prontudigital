@@ -44,6 +44,7 @@ export const MENSAGENS = {
     carregarAtestados: 'Erro ao carregar os atestados.',
     emitirAtestado: 'Erro ao emitir o atestado.',
     baixarAtestado: 'Não foi possível abrir o atestado.',
+    baixarPrescricao: 'Não foi possível abrir a prescrição.',
     excluirAtestado: 'Erro ao remover o atestado.',
     criarHorarioTrabalho: 'Erro ao cadastrar o horário de trabalho.',
     removerHorarioTrabalho: 'Erro ao remover o horário de trabalho.',
