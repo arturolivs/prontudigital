@@ -12,7 +12,9 @@ import {
   obterIniciais,
 } from '@/lib/paciente-ui'
 import Layout from '@/components/Layout/Layout'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 import './patients.css'
 import { AgendamentoView, PacienteAgendamentosDTO } from '@/tipos/agendamento'
 
@@ -136,8 +138,6 @@ const CartaoPaciente = ({
   )
 }
 
-const ITENS_POR_PAGINA = 10
-
 export default function PacientesPage() {
   const { usuario, temPerfil } = useAuth()
   const [pacientes, setPacientes] = useState<PacienteAgendamentosDTO[]>([])
@@ -148,6 +148,9 @@ export default function PacientesPage() {
   const [busca, setBusca] = useState('')
   const [filtroStatus, setFiltroStatus] = useState<string>('TODOS')
   const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
 
   useEffect(() => {
     setPaginaAtual(1)
@@ -166,7 +169,7 @@ export default function PacientesPage() {
           buscaAtual,
           statusAtual,
           pagina - 1,
-          ITENS_POR_PAGINA,
+          itensPorPagina,
         )
         setPacientes(data.content)
         setTotalPaginas(Math.max(1, data.totalPages))
@@ -178,7 +181,7 @@ export default function PacientesPage() {
         setLoading(false)
       }
     },
-    [],
+    [itensPorPagina],
   )
 
   useEffect(() => {
@@ -331,8 +334,12 @@ export default function PacientesPage() {
                 pagina={Math.min(paginaAtual, totalPaginas)}
                 totalPaginas={totalPaginas}
                 totalItens={totalPacientes}
-                itensPorPagina={ITENS_POR_PAGINA}
+                itensPorPagina={itensPorPagina}
                 onMudar={setPaginaAtual}
+                onMudarItensPorPagina={quantidade => {
+                  setItensPorPagina(quantidade)
+                  setPaginaAtual(1)
+                }}
                 rotuloItens="pacientes"
               />
             </>

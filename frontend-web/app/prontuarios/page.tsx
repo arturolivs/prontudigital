@@ -21,11 +21,11 @@ import {
   obterIniciais,
 } from '@/lib/paciente-ui'
 import Layout from '@/components/Layout/Layout'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 import { PacienteAgendamentosDTO } from '@/tipos/agendamento'
 import './prontuarios.css'
-
-const ITENS_POR_PAGINA = 10
 
 /**
  * Não existe endpoint de listagem de prontuários — o backend expõe o
@@ -95,6 +95,9 @@ export default function ProntuariosPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [busca, setBusca] = useState('')
   const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
 
   const isAdmin = temPerfil('ROLE_ADMIN')
   const isProfissional = temPerfil('ROLE_PROFISSIONAL')
@@ -113,7 +116,7 @@ export default function ProntuariosPage() {
           buscaAtual,
           SEM_FILTRO_STATUS,
           pagina - 1,
-          ITENS_POR_PAGINA,
+          itensPorPagina,
         )
         setPacientes(data.content)
         setTotalPaginas(Math.max(1, data.totalPages))
@@ -124,7 +127,7 @@ export default function ProntuariosPage() {
         setLoading(false)
       }
     },
-    [],
+    [itensPorPagina],
   )
 
   useEffect(() => {
@@ -227,8 +230,12 @@ export default function ProntuariosPage() {
                 pagina={Math.min(paginaAtual, totalPaginas)}
                 totalPaginas={totalPaginas}
                 totalItens={totalPacientes}
-                itensPorPagina={ITENS_POR_PAGINA}
+                itensPorPagina={itensPorPagina}
                 onMudar={setPaginaAtual}
+                onMudarItensPorPagina={quantidade => {
+                  setItensPorPagina(quantidade)
+                  setPaginaAtual(1)
+                }}
                 rotuloItens="pacientes"
               />
             </>

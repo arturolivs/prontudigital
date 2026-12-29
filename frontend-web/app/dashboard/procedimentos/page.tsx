@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import Modal from '@/components/Modal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 import { procedimentoAPI } from '@/lib/procedimento.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import { Procedimento, ProcedimentoRequisicao } from '@/tipos/procedimento'
@@ -18,8 +20,6 @@ interface FormularioProcedimento {
   duracaoPadraoMinutos: string
   ativo: boolean
 }
-
-const ITENS_POR_PAGINA = 10
 
 const formVazio: FormularioProcedimento = {
   nome: '',
@@ -40,6 +40,9 @@ export default function ProcedimentosPage() {
     acao: () => void
   } | null>(null)
   const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
   const { exibirNotificacao } = useNotificacao()
 
   const fetchProcedimentos = async () => {
@@ -165,12 +168,12 @@ export default function ProcedimentosPage() {
   // última página, a página atual recua sozinha.
   const totalPaginas = Math.max(
     1,
-    Math.ceil(procedimentos.length / ITENS_POR_PAGINA),
+    Math.ceil(procedimentos.length / itensPorPagina),
   )
   const pagina = Math.min(paginaAtual, totalPaginas)
   const procedimentosDaPagina = procedimentos.slice(
-    (pagina - 1) * ITENS_POR_PAGINA,
-    pagina * ITENS_POR_PAGINA,
+    (pagina - 1) * itensPorPagina,
+    pagina * itensPorPagina,
   )
 
   if (loading) {
@@ -256,8 +259,12 @@ export default function ProcedimentosPage() {
         pagina={pagina}
         totalPaginas={totalPaginas}
         totalItens={procedimentos.length}
-        itensPorPagina={ITENS_POR_PAGINA}
+        itensPorPagina={itensPorPagina}
         onMudar={setPaginaAtual}
+        onMudarItensPorPagina={quantidade => {
+          setItensPorPagina(quantidade)
+          setPaginaAtual(1)
+        }}
         rotuloItens="procedimentos"
       />
 
