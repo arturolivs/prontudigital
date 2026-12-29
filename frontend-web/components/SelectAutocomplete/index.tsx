@@ -4,6 +4,45 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import './SelectAutocomplete.css'
 
+/** Altura máxima da lista; com menos espaço visível ela encolhe. */
+const ALTURA_MAX_LISTA = 220
+const ALTURA_MIN_LISTA = 120
+const ESPACO = 4
+
+interface PosicaoLista {
+  top: number
+  left: number
+  width: number
+  maxHeight: number
+  /** Abre acima do campo quando falta espaço embaixo (teclado virtual). */
+  acima: boolean
+}
+
+/**
+ * Posição da lista ancorada ao campo, na área realmente visível. No celular o
+ * teclado ocupa a metade de baixo da tela: visualViewport dá a parte visível
+ * (no iOS o layout viewport continua com a altura cheia, atrás do teclado).
+ */
+function calcularPosicao(campo: HTMLElement): PosicaoLista {
+  const r = campo.getBoundingClientRect()
+  const vv = window.visualViewport
+  const topoVisivel = vv ? vv.offsetTop : 0
+  const baseVisivel = vv ? vv.offsetTop + vv.height : window.innerHeight
+  const espacoAbaixo = baseVisivel - r.bottom - ESPACO * 2
+  const espacoAcima = r.top - topoVisivel - ESPACO * 2
+  const acima =
+    espacoAbaixo < Math.min(ALTURA_MAX_LISTA, ALTURA_MIN_LISTA * 1.5) &&
+    espacoAcima > espacoAbaixo
+  const espaco = acima ? espacoAcima : espacoAbaixo
+  return {
+    top: acima ? r.top - ESPACO : r.bottom + ESPACO,
+    left: r.left,
+    width: r.width,
+    maxHeight: Math.max(Math.min(ALTURA_MAX_LISTA, espaco), ALTURA_MIN_LISTA),
+    acima,
+  }
+}
+
 export interface OpcaoSAC {
   label: string
   value: string
@@ -34,7 +73,13 @@ export default function SelectAutocomplete({
   const [textoInput, setTextoInput] = useState('')
   const [aberto, setAberto] = useState(false)
   const [indice, setIndice] = useState(-1)
-  const [posDropdown, setPosDropdown] = useState({ top: 0, left: 0, width: 0 })
+  const [posDropdown, setPosDropdown] = useState<PosicaoLista>({
+    top: 0,
+    left: 0,
+    width: 0,
+    maxHeight: ALTURA_MAX_LISTA,
+    acima: false,
+  })
 
   const inputRef = useRef<HTMLInputElement>(null)
   const listaRef = useRef<HTMLUListElement>(null)
@@ -89,11 +134,30 @@ export default function SelectAutocomplete({
   )
 
   function calcularPos() {
-    if (inputRef.current) {
-      const r = inputRef.current.getBoundingClientRect()
-      setPosDropdown({ top: r.bottom + 4, left: r.left, width: r.width })
-    }
+    if (inputRef.current) setPosDropdown(calcularPosicao(inputRef.current))
   }
+
+  // A lista é fixed (portal no body) e não acompanha o campo sozinha. No
+  // celular o teclado abre depois do foco, encolhe a tela e o modal rola o
+  // campo para a vista: sem recalcular, a lista ficava na posição antiga,
+  // atrás do teclado. Também cobre a rolagem do corpo do modal.
+  useEffect(() => {
+    if (!aberto) return
+    const atualizar = () => {
+      if (inputRef.current) setPosDropdown(calcularPosicao(inputRef.current))
+    }
+    const vv = window.visualViewport
+    window.addEventListener('resize', atualizar)
+    document.addEventListener('scroll', atualizar, true)
+    vv?.addEventListener('resize', atualizar)
+    vv?.addEventListener('scroll', atualizar)
+    return () => {
+      window.removeEventListener('resize', atualizar)
+      document.removeEventListener('scroll', atualizar, true)
+      vv?.removeEventListener('resize', atualizar)
+      vv?.removeEventListener('scroll', atualizar)
+    }
+  }, [aberto])
 
   function abrir() {
     calcularPos()
@@ -161,6 +225,9 @@ export default function SelectAutocomplete({
     top: posDropdown.top,
     left: posDropdown.left,
     width: posDropdown.width,
+    maxHeight: posDropdown.maxHeight,
+    // Acima do campo: ancora pela base sem precisar medir a lista.
+    transform: posDropdown.acima ? 'translateY(-100%)' : undefined,
     zIndex: 9999,
   }
 

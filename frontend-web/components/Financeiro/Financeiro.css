@@ -330,18 +330,12 @@
 
 /* ── Paginação ── */
 
-.fin-paginacao {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+/* Rodapé padrão (PaginacaoTabela) dentro do painel, que não tem padding
+   próprio: recua como a tabela e separa com a mesma linha. */
+.fin-painel .tab-pag {
+  margin-top: 0;
   padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--color-border);
-}
-
-.fin-paginacao-info {
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
 }
 
 /* ── Formulário do lançamento ── */
