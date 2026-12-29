@@ -27,8 +27,8 @@ function gerarPaginas(total: number, atual: number): (number | '...')[] {
 }
 
 /**
- * Rodapé de tabela paginada: contador "1–10 de 37" sempre visível e os
- * controles de página quando há mais de uma.
+ * Rodapé de tabela paginada: contador "1–10 de 37" e os botões de página,
+ * sempre visíveis; com uma página só, Anterior e Próximo ficam desabilitados.
  */
 export default function PaginacaoTabela({
   pagina,
@@ -39,9 +39,7 @@ export default function PaginacaoTabela({
   rotuloItens,
   desabilitada = false,
 }: Props) {
-  if (totalItens === 0) return null
-
-  const inicio = (pagina - 1) * itensPorPagina + 1
+  const inicio = totalItens === 0 ? 0 : (pagina - 1) * itensPorPagina + 1
   const fim = Math.min(pagina * itensPorPagina, totalItens)
 
   return (
@@ -50,44 +48,42 @@ export default function PaginacaoTabela({
         {inicio}–{fim} de {totalItens} {rotuloItens}
       </span>
 
-      {totalPaginas > 1 && (
-        <nav
-          className="tab-pag-controles"
-          aria-label={`Paginação de ${rotuloItens}`}
+      <nav
+        className="tab-pag-controles"
+        aria-label={`Paginação de ${rotuloItens}`}
+      >
+        <button
+          className="tab-pag-btn"
+          onClick={() => onMudar(pagina - 1)}
+          disabled={desabilitada || pagina === 1}
         >
-          <button
-            className="tab-pag-btn"
-            onClick={() => onMudar(pagina - 1)}
-            disabled={desabilitada || pagina === 1}
-          >
-            ← Anterior
-          </button>
-          {gerarPaginas(totalPaginas, pagina).map((p, i) =>
-            p === '...' ? (
-              <span key={`ellipsis-${i}`} className="tab-pag-reticencias">
-                …
-              </span>
-            ) : (
-              <button
-                key={p}
-                className={`tab-pag-btn${pagina === p ? ' tab-pag-ativa' : ''}`}
-                onClick={() => onMudar(p)}
-                disabled={desabilitada}
-                aria-current={pagina === p ? 'page' : undefined}
-              >
-                {p}
-              </button>
-            ),
-          )}
-          <button
-            className="tab-pag-btn"
-            onClick={() => onMudar(pagina + 1)}
-            disabled={desabilitada || pagina === totalPaginas}
-          >
-            Próximo →
-          </button>
-        </nav>
-      )}
+          ← Anterior
+        </button>
+        {gerarPaginas(totalPaginas, pagina).map((p, i) =>
+          p === '...' ? (
+            <span key={`ellipsis-${i}`} className="tab-pag-reticencias">
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              className={`tab-pag-btn${pagina === p ? ' tab-pag-ativa' : ''}`}
+              onClick={() => onMudar(p)}
+              disabled={desabilitada}
+              aria-current={pagina === p ? 'page' : undefined}
+            >
+              {p}
+            </button>
+          ),
+        )}
+        <button
+          className="tab-pag-btn"
+          onClick={() => onMudar(pagina + 1)}
+          disabled={desabilitada || pagina === totalPaginas}
+        >
+          Próximo →
+        </button>
+      </nav>
     </div>
   )
 }
