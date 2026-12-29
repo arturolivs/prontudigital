@@ -1,5 +1,5 @@
-/* Rodapé de tabela paginada (usuários, procedimentos).
-   Prefixo próprio: .paginacao já existe, global, em patients.css. */
+/* Rodapé de lista paginada (usuários, procedimentos, pacientes, prontuários).
+   Prefixo próprio (tab-pag): o CSS das páginas é global no Next. */
 
 .tab-pag {
   display: flex;

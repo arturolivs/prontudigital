@@ -21,6 +21,7 @@ import {
   obterIniciais,
 } from '@/lib/paciente-ui'
 import Layout from '@/components/Layout/Layout'
+import PaginacaoTabela from '@/components/PaginacaoTabela'
 import { PacienteAgendamentosDTO } from '@/tipos/agendamento'
 import './prontuarios.css'
 
@@ -34,17 +35,6 @@ const ITENS_POR_PAGINA = 10
  * de o atendimento ter sido realizado ou cancelado.
  */
 const SEM_FILTRO_STATUS = 'TODOS'
-
-function gerarPaginas(total: number, atual: number): (number | string)[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-  const paginas: (number | string)[] = [1]
-  if (atual > 3) paginas.push('...')
-  for (let i = Math.max(2, atual - 1); i <= Math.min(total - 1, atual + 1); i++)
-    paginas.push(i)
-  if (atual < total - 2) paginas.push('...')
-  paginas.push(total)
-  return paginas
-}
 
 function LinhaProntuario({ paciente }: { paciente: PacienteAgendamentosDTO }) {
   const total = paciente.agendamentos.length
@@ -147,8 +137,6 @@ export default function ProntuariosPage() {
     return () => clearTimeout(timer)
   }, [usuario, temPerfilNecessario, paginaAtual, busca, buscarPacientes])
 
-  const paginaValida = Math.min(paginaAtual, totalPaginas)
-
   if (!usuario || !temPerfilNecessario) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -235,44 +223,14 @@ export default function ProntuariosPage() {
                 ))}
               </div>
 
-              {totalPaginas > 1 && (
-                <div className="pront-paginacao">
-                  <button
-                    className="pront-paginacao-btn"
-                    onClick={() => setPaginaAtual(p => Math.max(1, p - 1))}
-                    disabled={paginaValida === 1}
-                  >
-                    ← Anterior
-                  </button>
-                  {gerarPaginas(totalPaginas, paginaValida).map((p, i) =>
-                    typeof p === 'string' ? (
-                      <span
-                        key={`ellipsis-${i}`}
-                        className="pront-paginacao-ellipsis"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={`page-${p}`}
-                        className={`pront-paginacao-btn pront-paginacao-num${paginaValida === p ? ' pront-paginacao-ativa' : ''}`}
-                        onClick={() => setPaginaAtual(p)}
-                      >
-                        {p}
-                      </button>
-                    ),
-                  )}
-                  <button
-                    className="pront-paginacao-btn"
-                    onClick={() =>
-                      setPaginaAtual(p => Math.min(totalPaginas, p + 1))
-                    }
-                    disabled={paginaValida === totalPaginas}
-                  >
-                    Próximo →
-                  </button>
-                </div>
-              )}
+              <PaginacaoTabela
+                pagina={Math.min(paginaAtual, totalPaginas)}
+                totalPaginas={totalPaginas}
+                totalItens={totalPacientes}
+                itensPorPagina={ITENS_POR_PAGINA}
+                onMudar={setPaginaAtual}
+                rotuloItens="pacientes"
+              />
             </>
           )}
         </div>
