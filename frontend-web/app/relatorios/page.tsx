@@ -15,6 +15,7 @@ import {
 import Layout from '@/components/Layout/Layout'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 import { RotaProtegida } from '@/components/RotaProtegida'
 import { useAuth } from '@/contexts/AuthContext'
@@ -226,12 +227,12 @@ export default function RelatoriosPage() {
   const itensRelatorio = atendimentos?.itens ?? []
   const totalPaginas = Math.max(
     1,
-    Math.ceil(itensRelatorio.length / itensPorPagina),
+    Math.ceil(itensRelatorio.length / tamanhoDaPagina(itensPorPagina)),
   )
   const pagina = Math.min(paginaAtual, totalPaginas)
   const itensDaPagina = itensRelatorio.slice(
-    (pagina - 1) * itensPorPagina,
-    pagina * itensPorPagina,
+    (pagina - 1) * tamanhoDaPagina(itensPorPagina),
+    pagina * tamanhoDaPagina(itensPorPagina),
   )
 
   return (

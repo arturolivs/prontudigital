@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarX, Clock, Timer } from 'lucide-react'
 import './listaAgendamentos.styles.css'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 import { Agendamento } from '@/tipos/agendamento'
 import { nomeProcedimento } from '@/tipos/TipoProcedimento'
@@ -102,13 +103,16 @@ const ListaAgendamentos: React.FC<PropsListaAgendamentos> = ({
     [agendamentos],
   )
 
-  const totalPaginas = Math.max(1, Math.ceil(ordenados.length / itensPorPagina))
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(ordenados.length / tamanhoDaPagina(itensPorPagina)),
+  )
   const pagina = Math.min(paginaAtual, totalPaginas)
 
   const agendamentosAgrupados = useMemo(() => {
     const daPagina = ordenados.slice(
-      (pagina - 1) * itensPorPagina,
-      pagina * itensPorPagina,
+      (pagina - 1) * tamanhoDaPagina(itensPorPagina),
+      pagina * tamanhoDaPagina(itensPorPagina),
     )
     const agrupados: AgendamentosAgrupados = {}
     daPagina.forEach(a => {

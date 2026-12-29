@@ -23,6 +23,7 @@ import {
 import Layout from '@/components/Layout/Layout'
 import PaginacaoTabela, {
   ITENS_POR_PAGINA_PADRAO,
+  tamanhoDaPagina,
 } from '@/components/PaginacaoTabela'
 import { PacienteAgendamentosDTO } from '@/tipos/agendamento'
 import './prontuarios.css'
@@ -116,7 +117,7 @@ export default function ProntuariosPage() {
           buscaAtual,
           SEM_FILTRO_STATUS,
           pagina - 1,
-          itensPorPagina,
+          tamanhoDaPagina(itensPorPagina),
         )
         setPacientes(data.content)
         setTotalPaginas(Math.max(1, data.totalPages))

@@ -9,7 +9,7 @@ import FiltrosFinanceiro, {
   OpcaoProfissional,
 } from '@/components/Financeiro/FiltrosFinanceiro'
 import ModalLancamento from '@/components/Financeiro/ModalLancamento'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
+import PaginacaoTabela, { tamanhoDaPagina } from '@/components/PaginacaoTabela'
 import ResumoFinanceiro from '@/components/Financeiro/ResumoFinanceiro'
 import TabelaLancamentos from '@/components/Financeiro/TabelaLancamentos'
 import '@/components/Financeiro/Financeiro.css'
@@ -96,7 +96,7 @@ export default function FinanceiroPage() {
     setCarregando(true)
     try {
       const [dadosListagem, dadosResumo] = await Promise.all([
-        financeiroAPI.listar(filtros, pagina, itensPorPagina),
+        financeiroAPI.listar(filtros, pagina, tamanhoDaPagina(itensPorPagina)),
         financeiroAPI.resumo(filtros),
       ])
       setListagem(dadosListagem)
@@ -222,6 +222,7 @@ export default function FinanceiroPage() {
               totalPaginas={Math.max(1, listagem.totalPages)}
               totalItens={listagem.totalElements}
               itensPorPagina={itensPorPagina}
+              tamanhoPagina={listagem.size}
               onMudar={p => setPagina(p - 1)}
               onMudarItensPorPagina={quantidade => {
                 setItensPorPagina(quantidade)
