@@ -242,6 +242,7 @@ export default function AgendaPage() {
 
           {viewType === 'day' && (
             <ListaAgendamentos
+              key={selectedDate}
               agendamentos={agendamentos}
               carregando={loading}
               erro={error}

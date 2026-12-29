@@ -2,6 +2,10 @@
 
 import './PaginacaoTabela.css'
 
+/** Quantidades oferecidas no seletor; a primeira é o padrão das telas. */
+export const OPCOES_ITENS_POR_PAGINA = [10, 20, 50] as const
+export const ITENS_POR_PAGINA_PADRAO = OPCOES_ITENS_POR_PAGINA[0]
+
 interface Props {
   /** Página atual, a partir de 1. */
   pagina: number
@@ -9,6 +13,8 @@ interface Props {
   totalItens: number
   itensPorPagina: number
   onMudar: (pagina: number) => void
+  /** Troca a quantidade por página; a tela deve voltar para a página 1. */
+  onMudarItensPorPagina: (quantidade: number) => void
   /** Rótulo dos itens no contador, no plural: "usuários", "procedimentos". */
   rotuloItens: string
   desabilitada?: boolean
@@ -27,8 +33,9 @@ function gerarPaginas(total: number, atual: number): (number | '...')[] {
 }
 
 /**
- * Rodapé de tabela paginada: contador "1–10 de 37" e os botões de página,
- * sempre visíveis; com uma página só, Anterior e Próximo ficam desabilitados.
+ * Rodapé de tabela paginada: contador "1–10 de 37", seletor de itens por
+ * página e os botões de página, sempre visíveis; com uma página só, Anterior
+ * e Próximo ficam desabilitados.
  */
 export default function PaginacaoTabela({
   pagina,
@@ -36,6 +43,7 @@ export default function PaginacaoTabela({
   totalItens,
   itensPorPagina,
   onMudar,
+  onMudarItensPorPagina,
   rotuloItens,
   desabilitada = false,
 }: Props) {
@@ -44,9 +52,25 @@ export default function PaginacaoTabela({
 
   return (
     <div className="tab-pag">
-      <span className="tab-pag-info">
-        {inicio}–{fim} de {totalItens} {rotuloItens}
-      </span>
+      <div className="tab-pag-resumo">
+        <span className="tab-pag-info">
+          {inicio}–{fim} de {totalItens} {rotuloItens}
+        </span>
+        <label className="tab-pag-tamanho">
+          Itens por página
+          <select
+            value={itensPorPagina}
+            onChange={e => onMudarItensPorPagina(Number(e.target.value))}
+            disabled={desabilitada}
+          >
+            {OPCOES_ITENS_POR_PAGINA.map(n => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <nav
         className="tab-pag-controles"

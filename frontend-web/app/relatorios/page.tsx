@@ -13,6 +13,9 @@ import {
   UserX,
 } from 'lucide-react'
 import Layout from '@/components/Layout/Layout'
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 import { RotaProtegida } from '@/components/RotaProtegida'
 import { useAuth } from '@/contexts/AuthContext'
 import { useNotificacao } from '@/contexts/ToastContext'
@@ -95,6 +98,12 @@ export default function RelatoriosPage() {
   const [ocupacao, setOcupacao] = useState<RelatorioOcupacao | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [exportando, setExportando] = useState<string | null>(null)
+  // A tabela pagina no navegador: o relatório chega inteiro porque os totais
+  // dos cartões e a exportação usam o período todo.
+  const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
 
   // Só o ADMIN escolhe o profissional; o profissional sempre vê a própria
   // agenda (o backend força o filtro).
@@ -130,6 +139,7 @@ export default function RelatoriosPage() {
         relatorioAPI.ocupacao(inicio, fim, profissionalUuid || undefined),
       ])
       setAtendimentos(dadosAtendimentos)
+      setPaginaAtual(1)
       setOcupacao(dadosOcupacao)
     } catch (err) {
       exibirNotificacao(
@@ -212,6 +222,17 @@ export default function RelatoriosPage() {
         },
       ]
     : []
+
+  const itensRelatorio = atendimentos?.itens ?? []
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(itensRelatorio.length / itensPorPagina),
+  )
+  const pagina = Math.min(paginaAtual, totalPaginas)
+  const itensDaPagina = itensRelatorio.slice(
+    (pagina - 1) * itensPorPagina,
+    pagina * itensPorPagina,
+  )
 
   return (
     <RotaProtegida perfisNecessarios={['ROLE_ADMIN', 'ROLE_PROFISSIONAL']}>
@@ -462,7 +483,7 @@ export default function RelatoriosPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {atendimentos.itens.map(item => (
+                      {itensDaPagina.map(item => (
                         <tr key={item.agendamentoId}>
                           <td>{formatarDataHora(item.inicioEm)}</td>
                           <td>{formatarDuracao(item.duracaoMinutos)}</td>
@@ -487,6 +508,21 @@ export default function RelatoriosPage() {
                     </tbody>
                   </table>
                 </div>
+              )}
+
+              {atendimentos.itens.length > 0 && (
+                <PaginacaoTabela
+                  pagina={pagina}
+                  totalPaginas={totalPaginas}
+                  totalItens={atendimentos.itens.length}
+                  itensPorPagina={itensPorPagina}
+                  onMudar={setPaginaAtual}
+                  onMudarItensPorPagina={quantidade => {
+                    setItensPorPagina(quantidade)
+                    setPaginaAtual(1)
+                  }}
+                  rotuloItens="atendimentos"
+                />
               )}
             </section>
           )}

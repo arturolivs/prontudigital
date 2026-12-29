@@ -10,9 +10,9 @@ import './usuariosPage.css'
 import { useNotificacao } from '@/contexts/ToastContext'
 import FormularioUsuarioModal from '@/components/FormularioUsuarioModal'
 import ModalConfirmacao from '@/components/ModalConfirmacao'
-import PaginacaoTabela from '@/components/PaginacaoTabela'
-
-const ITENS_POR_PAGINA = 10
+import PaginacaoTabela, {
+  ITENS_POR_PAGINA_PADRAO,
+} from '@/components/PaginacaoTabela'
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
@@ -29,16 +29,16 @@ export default function UsuariosPage() {
     acao: () => void
   } | null>(null)
   const [paginaAtual, setPaginaAtual] = useState(1)
+  const [itensPorPagina, setItensPorPagina] = useState<number>(
+    ITENS_POR_PAGINA_PADRAO,
+  )
   const { usuario } = useAuth()
   const { exibirNotificacao } = useNotificacao()
 
   const fetchUsuarios = async (pagina: number) => {
     try {
       setCarregandoPagina(true)
-      const data = await usuariosAPI.listarUsuarios(
-        pagina - 1,
-        ITENS_POR_PAGINA,
-      )
+      const data = await usuariosAPI.listarUsuarios(pagina - 1, itensPorPagina)
       setUsuarios(data.content)
       setTotalPaginas(Math.max(1, data.totalPages))
       setTotalItens(data.totalElements)
@@ -52,7 +52,12 @@ export default function UsuariosPage() {
 
   useEffect(() => {
     fetchUsuarios(paginaAtual)
-  }, [paginaAtual])
+  }, [paginaAtual, itensPorPagina])
+
+  const mudarItensPorPagina = (quantidade: number) => {
+    setItensPorPagina(quantidade)
+    setPaginaAtual(1)
+  }
 
   const handleDelete = (id: number) => {
     setConfirmacao({
@@ -257,8 +262,9 @@ export default function UsuariosPage() {
         pagina={Math.min(paginaAtual, totalPaginas)}
         totalPaginas={totalPaginas}
         totalItens={totalItens}
-        itensPorPagina={ITENS_POR_PAGINA}
+        itensPorPagina={itensPorPagina}
         onMudar={setPaginaAtual}
+        onMudarItensPorPagina={mudarItensPorPagina}
         rotuloItens="usuários"
         desabilitada={carregandoPagina}
       />
