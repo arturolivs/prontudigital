@@ -448,14 +448,29 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
     }
 
+    /**
+     * Aplica so a diferenca entre os perfis atuais e os pedidos.
+     *
+     * <p>Limpar a colecao e readicionar tudo quebra quando o perfil continua: a
+     * consulta {@code findByNome} dispara o auto-flush, que agenda a exclusao do
+     * vinculo orfao, e readicionar o mesmo (usuario, perfil) da
+     * {@code ObjectDeletedException}. Por isso os perfis sao buscados antes de
+     * mexer na colecao, e o vinculo que permanece nao e tocado.
+     */
     private void atualizarPerfis(Usuario usuario, Set<String> perfis) {
-        usuario.getUsuarioPerfis().clear();
-        if (perfis != null && !perfis.isEmpty()) {
-            perfis.forEach(nomePerfil -> {
-                Perfil perfil = perfilRepository.findByNome(nomePerfil)
-                        .orElseThrow(() -> new PerfilNaoEncontradoException(nomePerfil));
-                usuario.adicionarPerfil(perfil);
-            });
-        }
+        Set<String> nomes = perfis == null ? Set.of() : perfis;
+        List<Perfil> pedidos = nomes.stream()
+                .map(nome -> perfilRepository.findByNome(nome)
+                        .orElseThrow(() -> new PerfilNaoEncontradoException(nome)))
+                .toList();
+
+        usuario.getUsuarioPerfis().removeIf(up -> !nomes.contains(up.getPerfil().getNome()));
+
+        Set<String> atuais = usuario.getUsuarioPerfis().stream()
+                .map(up -> up.getPerfil().getNome())
+                .collect(Collectors.toSet());
+        pedidos.stream()
+                .filter(perfil -> !atuais.contains(perfil.getNome()))
+                .forEach(usuario::adicionarPerfil);
     }
 }

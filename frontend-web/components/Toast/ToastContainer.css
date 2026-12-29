@@ -2,7 +2,9 @@
   position: fixed;
   top: 20dvh;
   left: 50vw;
-  z-index: 1000;
+  /* Acima do overlay dos modais (Modal.css, 1200): erros de um submit
+     disparado dentro do modal precisam aparecer sobre ele. */
+  z-index: 1300;
   display: flex;
   flex-direction: column;
   align-items: center;
