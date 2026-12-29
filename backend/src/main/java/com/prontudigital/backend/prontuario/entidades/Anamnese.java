@@ -4,6 +4,8 @@ import com.prontudigital.backend.prontuario.enums.RedeApoio;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +24,9 @@ public class Anamnese {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Gerado pelo banco (DEFAULT gen_random_uuid()): relido apos o INSERT,
+    // senao a entidade recem-salva fica com uuid nulo ate a proxima consulta.
+    @Generated(event = EventType.INSERT)
     @Column(name = "uuid", unique = true, insertable = false, updatable = false)
     private UUID uuid;
 

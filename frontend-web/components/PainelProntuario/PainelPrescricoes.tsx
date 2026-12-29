@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, FormEvent } from 'react'
+import { FileDown } from 'lucide-react'
 import { useNotificacao } from '@/contexts/ToastContext'
 import { prescricaoAPI } from '@/lib/prescricao.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
@@ -177,11 +178,13 @@ function FormularioPrescricao({
 
 function CardPrescricao({
   prescricao,
+  onBaixarPdf,
   onEditar,
   onExcluir,
   podeEditar,
 }: {
   prescricao: Prescricao
+  onBaixarPdf: () => void
   onEditar: () => void
   onExcluir: () => void
   podeEditar: boolean
@@ -195,6 +198,16 @@ function CardPrescricao({
           {ROTULO_TIPO_PRESCRICAO[prescricao.tipo]}
         </span>
         <div className="presc-card-acoes">
+          {/* Como no atestado, o PDF fica disponível mesmo sem permissão de
+              editar (paciente, consulta encerrada). */}
+          <button
+            className="presc-icon-btn presc-icon-btn--com-icone"
+            onClick={onBaixarPdf}
+            title="Abrir PDF da prescrição"
+          >
+            <FileDown size={14} strokeWidth={1.75} aria-hidden />
+            PDF
+          </button>
           <button
             className="presc-icon-btn"
             onClick={onEditar}
@@ -309,6 +322,17 @@ export default function PainelPrescricoes({
     }
   }
 
+  const baixarPdf = async (p: Prescricao) => {
+    try {
+      await prescricaoAPI.baixarPdf(pacienteUuid, p.uuid)
+    } catch (err) {
+      exibirNotificacao(
+        mensagemErro(err, MENSAGENS.erro.baixarPrescricao),
+        'error',
+      )
+    }
+  }
+
   const confirmarExclusao = async () => {
     if (!excluindo) return
     try {
@@ -376,6 +400,7 @@ export default function PainelPrescricoes({
             <CardPrescricao
               key={p.uuid}
               prescricao={p}
+              onBaixarPdf={() => baixarPdf(p)}
               onEditar={() => abrirEdicao(p)}
               onExcluir={() => setExcluindo(p)}
               podeEditar={!desabilitado}

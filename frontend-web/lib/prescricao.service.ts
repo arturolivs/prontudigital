@@ -11,6 +11,24 @@ const api = axios.create({ baseURL: API_BASE_URL })
 setupRefreshInterceptor(api)
 
 export const prescricaoAPI = {
+  /**
+   * Abre o PDF da prescrição em nova aba, como o do atestado. Vai por axios
+   * para o interceptor mandar o token — um link direto não autenticaria.
+   */
+  baixarPdf: async (
+    pacienteUuid: string,
+    prescricaoUuid: string,
+  ): Promise<void> => {
+    const response = await api.get(
+      `/pacientes/${pacienteUuid}/prescricoes/${prescricaoUuid}/pdf`,
+      { responseType: 'blob' },
+    )
+    const url = URL.createObjectURL(response.data as Blob)
+    window.open(url, '_blank', 'noopener')
+    // O object URL precisa sobreviver até a aba carregar.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  },
+
   listar: async (pacienteUuid: string): Promise<Prescricao[]> => {
     const response = await api.get<Prescricao[]>(
       `/pacientes/${pacienteUuid}/prescricoes`,

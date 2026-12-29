@@ -213,6 +213,12 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* Botão com ícone e texto (PDF da prescrição). */
+.presc-icon-btn--com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
 .presc-icon-btn-perigo:hover:not(:disabled) {
   color: var(--color-error);
   border-color: var(--color-error-border);
