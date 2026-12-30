@@ -146,16 +146,13 @@ export default function AgendaPage() {
     setViewType('day')
   }
 
+  // O erro sobe para o modal, que o mostra num toast por cima dele. Tratá-lo
+  // aqui com setError trocava a agenda (atrás do overlay) pela mensagem.
   const handleCriarAgendamento = async (dados: AgendamentoRequisicao) => {
-    try {
-      await agendamentoAPI.criarAgendamento(dados)
-      setIsModalOpen(false)
-      setPrefillModal(undefined)
-      fetchAgendamentos()
-    } catch (err: any) {
-      setError(mensagemErro(err, MENSAGENS.erro.criarAgendamento))
-      console.error('Erro:', err)
-    }
+    await agendamentoAPI.criarAgendamento(dados)
+    setIsModalOpen(false)
+    setPrefillModal(undefined)
+    fetchAgendamentos()
   }
 
   const dataAtual = new Date(selectedDate + 'T00:00:00')

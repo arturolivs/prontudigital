@@ -6,15 +6,30 @@ import SelectAutocomplete, { OpcaoSAC } from '@/components/SelectAutocomplete'
 import { usuariosAPI } from '@/lib/usuario.service'
 import { procedimentoAPI } from '@/lib/procedimento.service'
 import { agendamentoAPI } from '@/lib/agendamento.service'
+import { horarioTrabalhoAPI } from '@/lib/horarioTrabalho.service'
+import { bloqueioAPI } from '@/lib/bloqueio.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import { useNotificacao } from '@/contexts/ToastContext'
 import { Agendamento, AgendamentoRequisicao } from '@/tipos/agendamento'
 import { Procedimento } from '@/tipos/procedimento'
+import { HorarioTrabalho } from '@/tipos/horarioTrabalho'
+import { BloqueioHorario } from '@/tipos/bloqueio'
 import { TipoProcedimento } from '@/tipos/TipoProcedimento'
 import {
   LocalAtendimento,
   ROTULO_LOCAL_ATENDIMENTO,
 } from '@/tipos/LocalAtendimento'
+import {
+  DURACAO_MAX_MINUTOS,
+  DURACAO_MIN_MINUTOS,
+  DURACAO_PADRAO_MINUTOS,
+  OPCOES_DURACAO,
+  dataLocalISO,
+  descreverExpediente,
+  expedienteDoDia,
+  gerarSlots,
+  proximoDiaDeAtendimento,
+} from './disponibilidade'
 import './ModalNovoAgendamento.css'
 
 interface PrefillNovoAgendamento {
@@ -37,7 +52,17 @@ interface Props {
   prefill?: PrefillNovoAgendamento
 }
 
-const hojeISO = (): string => new Date().toISOString().split('T')[0]
+const hojeISO = (): string => dataLocalISO(new Date())
+
+/** Duração padrão do procedimento, dentro dos limites que o backend aceita. */
+const duracaoDoProcedimento = (p: Procedimento): number =>
+  Math.min(
+    Math.max(
+      p.duracaoPadraoMinutos || DURACAO_PADRAO_MINUTOS,
+      DURACAO_MIN_MINUTOS,
+    ),
+    DURACAO_MAX_MINUTOS,
+  )
 
 /** "2026-05-12T14:00:00" → "12/05/2026 às 14:00" (sem conversão de fuso). */
 const formatarDataHora = (iso: string): string => {
@@ -66,8 +91,9 @@ export default function ModalNovoAgendamento({
     prefill?.profissionalUuid ?? (isAdmin ? '' : profissionalUuidAtual),
   )
   const [data, setData] = useState(prefill?.data ?? hojeISO())
-  const [horaInicio, setHoraInicio] = useState('08:00')
-  const [horaFim, setHoraFim] = useState('09:00')
+  /** Início escolhido na grade ("HH:mm"); o fim sai da duração. */
+  const [horaInicio, setHoraInicio] = useState('')
+  const [duracao, setDuracao] = useState(DURACAO_PADRAO_MINUTOS)
   const [tipo, setTipo] = useState<'AVALIACAO' | 'TRATAMENTO'>(
     prefill?.tipo ?? 'AVALIACAO',
   )
@@ -138,6 +164,13 @@ export default function ModalNovoAgendamento({
       .listar()
       .then(lista => {
         setProcedimentos(lista)
+        const inicial = lista.find(
+          p =>
+            p.id === prefill?.procedimentoId ||
+            (!prefill?.procedimentoId &&
+              p.codigo === prefill?.tipoProcedimento),
+        )
+        if (inicial) setDuracao(duracaoDoProcedimento(inicial))
         // Prefill legado por código do enum (links antigos)
         if (prefill?.tipoProcedimento && !prefill?.procedimentoId) {
           const legado = lista.find(p => p.codigo === prefill.tipoProcedimento)
@@ -163,6 +196,92 @@ export default function ModalNovoAgendamento({
       .map(u => ({ label: u.nomeCompleto, value: u.uuid }))
   }, [])
 
+  // Grade de horários livres: expediente semanal, bloqueios e agenda do dia
+  // do profissional. Recarrega ao trocar profissional ou data, e depois de uma
+  // recusa do backend (o horário pode ter sido ocupado nesse meio tempo).
+  const [horarios, setHorarios] = useState<HorarioTrabalho[]>([])
+  const [bloqueios, setBloqueios] = useState<BloqueioHorario[]>([])
+  const [agendaDoDia, setAgendaDoDia] = useState<Agendamento[]>([])
+  const [carregandoGrade, setCarregandoGrade] = useState(false)
+  const [versaoGrade, setVersaoGrade] = useState(0)
+
+  useEffect(() => {
+    setHorarios([])
+    if (!profissionalUuid) return
+    let cancelado = false
+    horarioTrabalhoAPI
+      .listar(profissionalUuid)
+      .then(lista => {
+        if (!cancelado) setHorarios(lista.filter(h => h.ativo !== false))
+      })
+      .catch(() => {
+        // Lista vazia = "sem restrição", então a falha não pode passar calada.
+        if (!cancelado)
+          exibirNotificacao(
+            MENSAGENS.erro.carregarHorariosTrabalho,
+            'error',
+            6000,
+          )
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [profissionalUuid])
+
+  useEffect(() => {
+    setBloqueios([])
+    setAgendaDoDia([])
+    if (!profissionalUuid || !data) return
+    let cancelado = false
+    setCarregandoGrade(true)
+    Promise.allSettled([
+      bloqueioAPI.listar(profissionalUuid, data, data),
+      agendamentoAPI.getAgendamentos('day', data, profissionalUuid),
+    ]).then(([bloqueiosResp, agendaResp]) => {
+      if (cancelado) return
+      setBloqueios(
+        bloqueiosResp.status === 'fulfilled' ? bloqueiosResp.value : [],
+      )
+      setAgendaDoDia(agendaResp.status === 'fulfilled' ? agendaResp.value : [])
+      setCarregandoGrade(false)
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [profissionalUuid, data, versaoGrade])
+
+  const slots = gerarSlots({
+    data,
+    duracaoMinutos: duracao,
+    horarios,
+    bloqueios,
+    agendamentos: agendaDoDia,
+    agora: new Date(),
+  })
+  const slotSelecionado = slots.find(s => s.livre && s.inicio === horaInicio)
+  const expedienteHoje = data ? expedienteDoDia(data, horarios) : []
+  const semExpedienteNoDia = horarios.length > 0 && expedienteHoje.length === 0
+  const semHorarioLivre = slots.length > 0 && !slots.some(s => s.livre)
+  const proximoDia =
+    semExpedienteNoDia || semHorarioLivre
+      ? proximoDiaDeAtendimento(data, horarios)
+      : null
+
+  // A escolha deixa de valer se a troca de data, duração ou agenda a tornou
+  // indisponível.
+  useEffect(() => {
+    if (horaInicio && !carregandoGrade && !slotSelecionado) setHoraInicio('')
+  }, [horaInicio, carregandoGrade, slotSelecionado])
+
+  const selecionarProcedimento = (p: Procedimento) => {
+    setProcedimentoId(p.id)
+    setDuracao(duracaoDoProcedimento(p))
+  }
+
+  const opcoesDuracao = Array.from(new Set([...OPCOES_DURACAO, duracao])).sort(
+    (a, b) => a - b,
+  )
+
   const avaliacoesAtuais =
     avaliacoesDe === `${pacienteUuid}|${profissionalUuid}`
 
@@ -170,8 +289,7 @@ export default function ModalNovoAgendamento({
     pacienteUuid &&
     profissionalUuid &&
     data &&
-    horaInicio &&
-    horaFim &&
+    slotSelecionado &&
     procedimentoId !== null &&
     localAtendimento &&
     pacienteAcamado !== null &&
@@ -207,8 +325,8 @@ export default function ModalNovoAgendamento({
       const dados: AgendamentoRequisicao = {
         pacienteUuid,
         profissionalUuid,
-        inicioEm: `${data}T${horaInicio}:00`,
-        fimEm: `${data}T${horaFim}:00`,
+        inicioEm: `${data}T${slotSelecionado!.inicio}:00`,
+        fimEm: `${data}T${slotSelecionado!.fim}:00`,
         tipo,
         procedimentoId: procedimentoId!,
         localAtendimento: localAtendimento as LocalAtendimento,
@@ -220,6 +338,7 @@ export default function ModalNovoAgendamento({
       }
       await onSalvar(dados)
     } catch (err: any) {
+      setVersaoGrade(v => v + 1)
       exibirNotificacao(
         mensagemErro(err, MENSAGENS.erro.criarAgendamento),
         'error',
@@ -333,33 +452,7 @@ export default function ModalNovoAgendamento({
           </div>
         )}
 
-        {/* Data e horários */}
-        <div className="mna-grupo">
-          <label className="mna-rotulo">Data e horário</label>
-          <div className="mna-linha-datas">
-            <input
-              type="date"
-              className="mna-input mna-input-data"
-              value={data}
-              onChange={e => setData(e.target.value)}
-            />
-            <input
-              type="time"
-              className="mna-input mna-input-hora"
-              value={horaInicio}
-              onChange={e => setHoraInicio(e.target.value)}
-            />
-            <span className="mna-separador">até</span>
-            <input
-              type="time"
-              className="mna-input mna-input-hora"
-              value={horaFim}
-              onChange={e => setHoraFim(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {/* Procedimento */}
+        {/* Procedimento (define a duração padrão da grade) */}
         <div className="mna-grupo">
           <label className="mna-rotulo">Procedimento</label>
           <div className="mna-opcoes">
@@ -368,12 +461,108 @@ export default function ModalNovoAgendamento({
                 key={p.id}
                 type="button"
                 className={`mna-opcao-btn${procedimentoId === p.id ? ' ativo' : ''}`}
-                onClick={() => setProcedimentoId(p.id)}
+                onClick={() => selecionarProcedimento(p)}
               >
                 {p.nome}
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Data, duração e grade de horários livres */}
+        <div className="mna-grupo">
+          <label className="mna-rotulo">Data e horário</label>
+          <div className="mna-linha-datas">
+            <input
+              type="date"
+              className="mna-input mna-input-data"
+              aria-label="Data"
+              value={data}
+              min={hojeISO()}
+              onChange={e => setData(e.target.value)}
+            />
+            <select
+              className="mna-input mna-input-duracao"
+              aria-label="Duração"
+              value={duracao}
+              onChange={e => setDuracao(Number(e.target.value))}
+            >
+              {opcoesDuracao.map(m => (
+                <option key={m} value={m}>
+                  {m < 60
+                    ? `${m} min`
+                    : m % 60 === 0
+                      ? `${m / 60} h`
+                      : `${Math.floor(m / 60)} h ${m % 60} min`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!profissionalUuid ? (
+            <p className="mna-dica">
+              Selecione o profissional para ver os horários livres.
+            </p>
+          ) : carregandoGrade ? (
+            <p className="mna-dica">Verificando disponibilidade…</p>
+          ) : semExpedienteNoDia || semHorarioLivre || slots.length === 0 ? (
+            <div className="mna-aviso" role="status">
+              <span>
+                {semExpedienteNoDia
+                  ? 'O profissional não atende neste dia da semana.'
+                  : semHorarioLivre
+                    ? 'Nenhum horário livre neste dia.'
+                    : 'A duração escolhida não cabe no expediente do dia.'}
+              </span>
+              {proximoDia && (
+                <button
+                  type="button"
+                  className="mna-aviso-acao"
+                  onClick={() => setData(proximoDia)}
+                >
+                  Ir para {proximoDia.split('-').reverse().join('/')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="mna-slots" role="listbox" aria-label="Horários">
+                {slots.map(s => (
+                  <button
+                    key={s.inicio}
+                    type="button"
+                    role="option"
+                    aria-selected={horaInicio === s.inicio}
+                    className={`mna-slot${horaInicio === s.inicio ? ' selecionado' : ''}`}
+                    disabled={!s.livre}
+                    title={s.motivo ?? `${s.inicio} – ${s.fim}`}
+                    onClick={() => setHoraInicio(s.inicio)}
+                  >
+                    {s.inicio}
+                  </button>
+                ))}
+              </div>
+              <div className="mna-slots-rodape">
+                {slotSelecionado ? (
+                  <span className="mna-slot-escolhido">
+                    {slotSelecionado.inicio} – {slotSelecionado.fim}
+                  </span>
+                ) : (
+                  <span className="mna-dica">
+                    {expedienteHoje.length > 0
+                      ? `Expediente: ${descreverExpediente(expedienteHoje)}`
+                      : 'Escolha um horário.'}
+                  </span>
+                )}
+                <span className="mna-legenda">
+                  <span className="mna-legenda-cor mna-legenda-cor--livre" />
+                  Livre
+                  <span className="mna-legenda-cor mna-legenda-cor--indisp" />
+                  Indisponível
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Local */}

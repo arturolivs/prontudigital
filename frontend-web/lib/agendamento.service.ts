@@ -33,12 +33,14 @@ export const agendamentoAPI = {
   getAgendamentos: async (
     viewType: string,
     date: Date | string,
+    /** Obrigatório para ADMIN; o backend ignora para PROFISSIONAL. */
+    profissionalUuid?: string,
   ): Promise<Agendamento[]> => {
     const formattedDate =
       typeof date === 'string' ? date : date.toISOString().split('T')[0]
     const tipo = tipoVisualizacaoMap[viewType] || 'DIA'
     const response = await api.get<Agendamento[]>(`${API_BASE_URL}/agenda`, {
-      params: { data: formattedDate, tipo },
+      params: { data: formattedDate, tipo, profissionalUuid },
     })
     return response.data
   },
