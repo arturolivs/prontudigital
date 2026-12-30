@@ -61,6 +61,7 @@ export const MENSAGENS = {
     carregarHistorico: 'Erro ao carregar o histórico clínico.',
     carregarAnamnese: 'Erro ao carregar a anamnese do paciente.',
     carregarProcedimentos: 'Erro ao carregar os procedimentos.',
+    carregarAvaliacoes: 'Erro ao carregar as avaliações do paciente.',
     salvarProcedimento: 'Erro ao salvar o procedimento.',
     excluirProcedimento: 'Erro ao excluir o procedimento.',
     salvarCadastroPaciente: 'Erro ao salvar o cadastro do paciente.',

@@ -52,6 +52,34 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
             @Param("inicio") LocalDateTime inicio,
             @Param("fim") LocalDateTime fim);
 
+    /**
+     * Avaliacoes do paciente com o profissional em um status, da mais recente
+     * para a mais antiga. Projeta direto no DTO para nao repetir o N+1 da agenda.
+     */
+    @Query("""
+            SELECT new com.prontudigital.backend.agendamento.dto.AgendamentoViewDTO(
+                       a.id, a.inicioEm, a.fimEm, a.profissionalUuid, a.pacienteUuid,
+                       a.tipo, a.tipoProcedimento, proc.id, proc.nome,
+                       a.localAtendimento, a.pacienteAcamado, a.status,
+                       COALESCE(pac.nomeCompleto, 'Paciente nao encontrado'),
+                       COALESCE(prof.nomeCompleto, 'Profissional nao encontrado'),
+                       aval.id)
+              FROM Agendamento a
+              LEFT JOIN a.procedimento proc
+              LEFT JOIN a.avaliacao aval
+              LEFT JOIN Usuario pac  ON pac.uuid  = a.pacienteUuid
+              LEFT JOIN Usuario prof ON prof.uuid = a.profissionalUuid
+             WHERE a.pacienteUuid = :pacienteUuid
+               AND a.profissionalUuid = :profissionalUuid
+               AND a.tipo = com.prontudigital.backend.agendamento.enums.TipoAgendamento.AVALIACAO
+               AND a.status = :status
+             ORDER BY a.inicioEm DESC
+            """)
+    List<AgendamentoViewDTO> buscarAvaliacoesDoPaciente(
+            @Param("pacienteUuid") UUID pacienteUuid,
+            @Param("profissionalUuid") UUID profissionalUuid,
+            @Param("status") StatusAgendamento status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Agendamento a WHERE " +
             "a.profissionalUuid = :profissionalUuid AND " +

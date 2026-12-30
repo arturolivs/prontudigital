@@ -5,9 +5,10 @@ import Modal from '@/components/Modal'
 import SelectAutocomplete, { OpcaoSAC } from '@/components/SelectAutocomplete'
 import { usuariosAPI } from '@/lib/usuario.service'
 import { procedimentoAPI } from '@/lib/procedimento.service'
+import { agendamentoAPI } from '@/lib/agendamento.service'
 import { MENSAGENS, mensagemErro } from '@/lib/mensagens'
 import { useNotificacao } from '@/contexts/ToastContext'
-import { AgendamentoRequisicao } from '@/tipos/agendamento'
+import { Agendamento, AgendamentoRequisicao } from '@/tipos/agendamento'
 import { Procedimento } from '@/tipos/procedimento'
 import { TipoProcedimento } from '@/tipos/TipoProcedimento'
 import {
@@ -37,6 +38,18 @@ interface Props {
 }
 
 const hojeISO = (): string => new Date().toISOString().split('T')[0]
+
+/** "2026-05-12T14:00:00" → "12/05/2026 às 14:00" (sem conversão de fuso). */
+const formatarDataHora = (iso: string): string => {
+  const [dataParte, horaParte = ''] = iso.split('T')
+  const [ano, mes, dia] = dataParte.split('-')
+  return `${dia}/${mes}/${ano} às ${horaParte.slice(0, 5)}`
+}
+
+const rotuloAvaliacao = (a: Agendamento): string =>
+  a.procedimentoNome
+    ? `${formatarDataHora(a.inicioEm)} — ${a.procedimentoNome}`
+    : formatarDataHora(a.inicioEm)
 
 export default function ModalNovoAgendamento({
   onClose,
@@ -71,6 +84,54 @@ export default function ModalNovoAgendamento({
   const [avaliacaoId, setAvaliacaoId] = useState(
     prefill?.avaliacaoId?.toString() ?? '',
   )
+  const [avaliacoes, setAvaliacoes] = useState<Agendamento[]>([])
+  const [carregandoAvaliacoes, setCarregandoAvaliacoes] = useState(false)
+  /** Paciente|profissional a que a lista atual se refere. */
+  const [avaliacoesDe, setAvaliacoesDe] = useState('')
+
+  // Tratamento: as avaliações de origem possíveis dependem do paciente e do
+  // profissional. Recarrega quando qualquer um muda.
+  useEffect(() => {
+    if (tipo !== 'TRATAMENTO' || !pacienteUuid || !profissionalUuid) {
+      setAvaliacoes([])
+      return
+    }
+    let cancelado = false
+    setCarregandoAvaliacoes(true)
+    agendamentoAPI
+      .listarAvaliacoesDoPaciente(pacienteUuid, profissionalUuid)
+      .then(lista => {
+        if (cancelado) return
+        setAvaliacoes(lista)
+        setAvaliacoesDe(`${pacienteUuid}|${profissionalUuid}`)
+        // Mantém a escolha (ou o prefill) se ainda for válida; com uma única
+        // opção, já a seleciona.
+        setAvaliacaoId(atual =>
+          lista.some(a => String(a.id) === atual)
+            ? atual
+            : lista.length === 1
+              ? String(lista[0].id)
+              : '',
+        )
+      })
+      .catch(err => {
+        if (cancelado) return
+        setAvaliacoes([])
+        setAvaliacoesDe('')
+        setAvaliacaoId('')
+        exibirNotificacao(
+          mensagemErro(err, MENSAGENS.erro.carregarAvaliacoes),
+          'error',
+          6000,
+        )
+      })
+      .finally(() => {
+        if (!cancelado) setCarregandoAvaliacoes(false)
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [tipo, pacienteUuid, profissionalUuid])
 
   useEffect(() => {
     procedimentoAPI
@@ -102,6 +163,9 @@ export default function ModalNovoAgendamento({
       .map(u => ({ label: u.nomeCompleto, value: u.uuid }))
   }, [])
 
+  const avaliacoesAtuais =
+    avaliacoesDe === `${pacienteUuid}|${profissionalUuid}`
+
   const podeSubmeter =
     pacienteUuid &&
     profissionalUuid &&
@@ -111,7 +175,30 @@ export default function ModalNovoAgendamento({
     procedimentoId !== null &&
     localAtendimento &&
     pacienteAcamado !== null &&
-    (tipo === 'AVALIACAO' || avaliacaoId)
+    (tipo === 'AVALIACAO' ||
+      (avaliacaoId && !carregandoAvaliacoes && avaliacoesAtuais))
+
+  const semAvaliacoes =
+    !!pacienteUuid &&
+    !!profissionalUuid &&
+    avaliacoesAtuais &&
+    !carregandoAvaliacoes &&
+    avaliacoes.length === 0
+  const selecaoAvaliacaoBloqueada =
+    !pacienteUuid ||
+    !profissionalUuid ||
+    carregandoAvaliacoes ||
+    !avaliacoesAtuais ||
+    semAvaliacoes
+  const placeholderAvaliacao = !pacienteUuid
+    ? 'Selecione o paciente primeiro'
+    : !profissionalUuid
+      ? 'Selecione o profissional primeiro'
+      : carregandoAvaliacoes || !avaliacoesAtuais
+        ? 'Carregando avaliações…'
+        : semAvaliacoes
+          ? 'Nenhuma avaliação realizada encontrada'
+          : 'Selecione a avaliação'
 
   const handleSubmit = async () => {
     if (!podeSubmeter) return
@@ -187,23 +274,6 @@ export default function ModalNovoAgendamento({
           </div>
         </div>
 
-        {tipo === 'TRATAMENTO' && (
-          <div className="mna-grupo">
-            <label className="mna-rotulo" htmlFor="mna-avaliacao">
-              ID da avaliação de origem
-            </label>
-            <input
-              id="mna-avaliacao"
-              type="number"
-              className="mna-input"
-              placeholder="Ex: 42"
-              value={avaliacaoId}
-              onChange={e => setAvaliacaoId(e.target.value)}
-              min={1}
-            />
-          </div>
-        )}
-
         {/* Paciente */}
         <div className="mna-grupo">
           <label className="mna-rotulo" htmlFor="mna-paciente">
@@ -231,6 +301,35 @@ export default function ModalNovoAgendamento({
               onChange={setProfissionalUuid}
               carregarOpcoes={carregarProfissionais}
             />
+          </div>
+        )}
+
+        {/* Avaliação de origem (somente tratamento) */}
+        {tipo === 'TRATAMENTO' && (
+          <div className="mna-grupo">
+            <label className="mna-rotulo" htmlFor="mna-avaliacao">
+              Avaliação de origem
+            </label>
+            <select
+              id="mna-avaliacao"
+              className="mna-input"
+              value={avaliacaoId}
+              onChange={e => setAvaliacaoId(e.target.value)}
+              disabled={selecaoAvaliacaoBloqueada}
+            >
+              <option value="">{placeholderAvaliacao}</option>
+              {avaliacoes.map(a => (
+                <option key={a.id} value={String(a.id)}>
+                  {rotuloAvaliacao(a)}
+                </option>
+              ))}
+            </select>
+            {semAvaliacoes && (
+              <span className="mna-dica">
+                O tratamento precisa partir de uma avaliação já realizada deste
+                paciente com o profissional.
+              </span>
+            )}
           </div>
         )}
 

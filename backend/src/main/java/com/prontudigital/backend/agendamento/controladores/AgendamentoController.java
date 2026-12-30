@@ -127,6 +127,20 @@ public class AgendamentoController {
         return ResponseEntity.ok(agendamentoService.getTratamentosPorAvaliacao(avaliacaoId));
     }
 
+    @Operation(summary = "Listar avaliacoes realizadas do paciente com o profissional",
+            description = "Opcoes de avaliacao de origem para um novo tratamento, da mais recente para a mais antiga. "
+                    + "PROFISSIONAL ve apenas as proprias; ADMIN deve informar profissionalUuid.")
+    @ApiResponse(responseCode = "200", description = "Lista de avaliacoes")
+    @GetMapping("/avaliacoes")
+    public ResponseEntity<List<AgendamentoViewDTO>> listarAvaliacoesDoPaciente(
+            @RequestParam UUID pacienteUuid,
+
+            @Parameter(description = "Obrigatorio quando ADMIN; ignorado para PROFISSIONAL")
+            @RequestParam(required = false) UUID profissionalUuid) {
+        return ResponseEntity.ok(
+                agendamentoService.listarAvaliacoesDoPaciente(pacienteUuid, profissionalUuid));
+    }
+
     @Operation(summary = "Listar pacientes com agendamentos nos ultimos 3 meses (paginado)")
     @ApiResponse(responseCode = "200", description = "Pagina retornada")
     @GetMapping("/pacientes")
