@@ -968,6 +968,59 @@ class AgendamentoServiceImplTest {
     }
 
     // =========================================================
+    // listarAvaliacoesDoPaciente()
+    // =========================================================
+    @Nested
+    @DisplayName("listarAvaliacoesDoPaciente()")
+    class ListarAvaliacoesDoPaciente {
+
+        @Test
+        @DisplayName("profissional lista avaliacoes realizadas com ele, ignorando o uuid informado")
+        void profissionalUsaProprioUuid() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioProfissional());
+            when(agendamentoRepository.buscarAvaliacoesDoPaciente(
+                    PACIENTE_UUID, PROFISSIONAL_UUID, StatusAgendamento.REALIZADO))
+                    .thenReturn(List.of(mock(AgendamentoViewDTO.class)));
+
+            List<AgendamentoViewDTO> resultado =
+                    service.listarAvaliacoesDoPaciente(PACIENTE_UUID, OUTRO_UUID);
+
+            assertEquals(1, resultado.size());
+        }
+
+        @Test
+        @DisplayName("admin consulta pelo profissional informado")
+        void adminUsaProfissionalInformado() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
+            when(agendamentoRepository.buscarAvaliacoesDoPaciente(
+                    PACIENTE_UUID, OUTRO_UUID, StatusAgendamento.REALIZADO))
+                    .thenReturn(List.of());
+
+            assertTrue(service.listarAvaliacoesDoPaciente(PACIENTE_UUID, OUTRO_UUID).isEmpty());
+            verify(agendamentoRepository).buscarAvaliacoesDoPaciente(
+                    PACIENTE_UUID, OUTRO_UUID, StatusAgendamento.REALIZADO);
+        }
+
+        @Test
+        @DisplayName("admin precisa informar profissionalUuid")
+        void adminSemProfissional() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioAdmin());
+
+            assertThrows(AgendamentoInvalidoException.class,
+                    () -> service.listarAvaliacoesDoPaciente(PACIENTE_UUID, null));
+        }
+
+        @Test
+        @DisplayName("paciente nao pode consultar")
+        void pacienteRejeitado() {
+            when(usuarioContexto.getUsuarioAtual()).thenReturn(usuarioPaciente());
+
+            assertThrows(UsuarioSemAutorizacaoException.class,
+                    () -> service.listarAvaliacoesDoPaciente(PACIENTE_UUID, null));
+        }
+    }
+
+    // =========================================================
     // visualizarAgenda()
     // =========================================================
     @Nested
