@@ -31,6 +31,38 @@
   line-height: 1.4;
 }
 
+/* Horário fora do expediente ou em bloqueio do profissional */
+.mna-aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 0.55rem;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-dark);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.mna-aviso-acao {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--color-warning-border-strong);
+  border-radius: 0.45rem;
+  background: var(--color-white);
+  color: var(--color-warning-dark);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mna-aviso-acao:hover {
+  background: var(--color-warning-bg-light);
+}
+
 .mna-input,
 .mna-textarea {
   width: 100%;
@@ -73,15 +105,84 @@
   flex: 1.5;
   min-width: 130px;
 }
-.mna-input-hora {
+.mna-input-duracao {
   flex: 1;
-  min-width: 90px;
+  min-width: 110px;
 }
 
-.mna-separador {
-  font-size: 0.8rem;
+/* Grade de horários livres */
+.mna-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.4rem;
+}
+
+.mna-slot {
+  padding: 0.45rem 0;
+  border: 1.5px solid var(--color-border-control);
+  border-radius: 0.5rem;
+  background: var(--color-white);
+  color: var(--color-text-heading);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.mna-slot:hover:not(:disabled) {
+  border-color: var(--color-brand-light);
+  color: var(--color-brand);
+}
+
+.mna-slot.selecionado {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-white);
+}
+
+.mna-slot:disabled {
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
   color: var(--color-text-muted);
-  flex-shrink: 0;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.mna-slots-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mna-slot-escolhido {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-brand);
+}
+
+.mna-legenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.mna-legenda-cor {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+  border: 1.5px solid var(--color-border-control);
+  background: var(--color-white);
+}
+
+.mna-legenda-cor--indisp {
+  margin-left: 0.4rem;
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 /* Botões de opção (tipo de agendamento, procedimento, local, acamado) */
