@@ -510,6 +510,29 @@ public class AgendamentoServiceImpl implements AgendamentoService {
         return historico;
     }
 
+    /**
+     * Avaliacoes que podem originar um tratamento: do paciente, com o
+     * profissional e ja realizadas (a mesma regra de validarRegraAvaliacaoTratamento).
+     */
+    @Override
+    public List<AgendamentoViewDTO> listarAvaliacoesDoPaciente(UUID pacienteUuid,
+                                                              UUID profissionalUuidOpcional) {
+        UsuarioDTO usuario = usuarioContexto.getUsuarioAtual();
+        String perfil = permissaoPolicy.perfilEfetivo(usuario);
+
+        if ("PACIENTE".equals(perfil)) {
+            throw new UsuarioSemAutorizacaoException(
+                    Mensagens.get("agendamento.paciente.nao-visualiza-agenda"));
+        }
+
+        UUID profissionalUuid = "ADMIN".equals(perfil)
+                ? exigirProfissionalUuid(profissionalUuidOpcional)
+                : usuario.uuid();
+
+        return agendamentoRepository.buscarAvaliacoesDoPaciente(
+                pacienteUuid, profissionalUuid, StatusAgendamento.REALIZADO);
+    }
+
     @Override
     public Page<PacienteAgendamentosDTO> listarPacientesComAgendamentos(
             String busca, StatusAgendamento status, Pageable pageable) {

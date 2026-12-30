@@ -30,6 +30,7 @@ public interface AgendamentoService {
                                               TipoVisualizacaoAgenda tipo,
                                               UUID profissionalUuidOpcional);
     List<AgendamentoViewDTO> getTratamentosPorAvaliacao(Long avaliacaoId);
+    List<AgendamentoViewDTO> listarAvaliacoesDoPaciente(UUID pacienteUuid, UUID profissionalUuidOpcional);
     List<AgendamentoViewDTO> obterMeusAgendamentos();
     Page<PacienteAgendamentosDTO> listarPacientesComAgendamentos(String busca, StatusAgendamento status, Pageable pageable);
 }

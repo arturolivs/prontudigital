@@ -82,6 +82,27 @@ export const agendamentoAPI = {
     return response.data
   },
 
+  /**
+   * Avaliações realizadas do paciente com o profissional — as que podem
+   * originar um tratamento. Mais recentes primeiro. O backend ignora
+   * profissionalUuid para PROFISSIONAL (usa o próprio) e o exige do ADMIN.
+   */
+  listarAvaliacoesDoPaciente: async (
+    pacienteUuid: string,
+    profissionalUuid?: string,
+  ): Promise<Agendamento[]> => {
+    const response = await api.get<Agendamento[]>(
+      `${API_BASE_URL}/avaliacoes`,
+      {
+        params: {
+          pacienteUuid,
+          profissionalUuid: profissionalUuid || undefined,
+        },
+      },
+    )
+    return response.data
+  },
+
   getMeusAgendamentos: async (): Promise<Agendamento[]> => {
     const response = await api.get<Agendamento[]>(`${API_BASE_URL}/meus`)
     return response.data

@@ -25,6 +25,12 @@
   color: var(--color-text-muted);
 }
 
+.mna-dica {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
 .mna-input,
 .mna-textarea {
   width: 100%;
@@ -45,6 +51,12 @@
   box-shadow: 0 0 0 3px rgba(var(--color-brand-rgb), 0.1);
 }
 
+.mna-input:disabled {
+  background: var(--color-bg-subtle, #f4f5f7);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 .mna-textarea {
   resize: vertical;
   line-height: 1.5;
@@ -57,8 +69,14 @@
   flex-wrap: wrap;
 }
 
-.mna-input-data { flex: 1.5; min-width: 130px; }
-.mna-input-hora { flex: 1; min-width: 90px; }
+.mna-input-data {
+  flex: 1.5;
+  min-width: 130px;
+}
+.mna-input-hora {
+  flex: 1;
+  min-width: 90px;
+}
 
 .mna-separador {
   font-size: 0.8rem;
@@ -119,11 +137,18 @@
   color: var(--color-brand);
 }
 
-.mna-btn-cancelar:disabled { opacity: 0.5; cursor: not-allowed; }
+.mna-btn-cancelar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
 .mna-btn-salvar {
   padding: 0.6rem 1.25rem;
-  background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-medium) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-brand) 0%,
+    var(--color-brand-medium) 100%
+  );
   color: var(--color-white);
   border: none;
   border-radius: 0.6rem;
