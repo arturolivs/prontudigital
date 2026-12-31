@@ -153,6 +153,44 @@ class HistoricoServiceImplTest {
     }
 
     @Test
+    @DisplayName("vincula tratamento, evolucao e prescricao a avaliacao de origem")
+    void deveVincularItensAAvaliacaoDeOrigem() {
+        Agendamento avaliacao = agendamento(AG1_UUID, LocalDateTime.of(2026, 6, 1, 10, 0), null);
+        Agendamento tratamento = Agendamento.builder()
+                .uuid(AG2_UUID)
+                .pacienteUuid(PACIENTE_UUID)
+                .profissionalUuid(PROFISSIONAL_UUID)
+                .inicioEm(LocalDateTime.of(2026, 6, 12, 10, 0))
+                .status(StatusAgendamento.REALIZADO)
+                .tipo(TipoAgendamento.TRATAMENTO)
+                .avaliacao(avaliacao)
+                .evolucaoCurativo(EvolucaoCurativo.builder().coberturaPrimaria("Hidrofibra").build())
+                .build();
+        Prescricao doTratamento = prescricao(LocalDateTime.of(2026, 6, 12, 11, 0));
+        doTratamento.setAgendamentoUuid(AG2_UUID);
+        Prescricao avulsa = prescricao(LocalDateTime.of(2026, 6, 13, 11, 0));
+        avulsa.setAgendamentoUuid(null);
+
+        when(usuarioContexto.getUsuarioAtual()).thenReturn(usuario(OUTRO_UUID, "ADMIN"));
+        when(agendamentoRepository.findByPacienteUuidOrderByInicioEmDesc(PACIENTE_UUID))
+                .thenReturn(List.of(tratamento, avaliacao));
+        when(prescricaoRepository.findByPacienteUuidOrderByCriadoEmDesc(PACIENTE_UUID))
+                .thenReturn(List.of(avulsa, doTratamento));
+        when(anexoRepository.findByPacienteUuidOrderByCriadoEmDesc(PACIENTE_UUID))
+                .thenReturn(List.of());
+
+        List<HistoricoItemDTO> historico = service.montarHistorico(PACIENTE_UUID);
+
+        // avulsa, prescricao do tratamento, evolucao do tratamento, tratamento, avaliacao
+        assertEquals(5, historico.size());
+        // No empate de data a evolucao fica acima do agendamento de origem
+        assertEquals(TipoHistorico.EVOLUCAO, historico.get(2).tipo());
+        assertEquals(TipoHistorico.AGENDAMENTO, historico.get(3).tipo());
+        assertNull(historico.get(0).avaliacaoUuid());
+        historico.subList(1, 5).forEach(i -> assertEquals(AG1_UUID, i.avaliacaoUuid()));
+    }
+
+    @Test
     @DisplayName("gera item de evolucao tambem para a ficha diaria de curativos")
     void deveGerarItemDaFichaDeCurativos() {
         Agendamento tratamento = Agendamento.builder()

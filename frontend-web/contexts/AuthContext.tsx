@@ -20,6 +20,11 @@ import {
 interface AuthContextType {
   usuario: UsuarioAutenticado | null
   login: (credenciais: LoginRequisicao) => Promise<void>
+  /**
+   * Adota uma sessão obtida fora da tela de login (ex.: login/cadastro dentro
+   * do fluxo público /agendar), sem redirecionar. Devolve o usuário montado.
+   */
+  adotarSessao: (accessToken: string) => Promise<UsuarioAutenticado>
   logout: () => Promise<void>
   isLoading: boolean
   temPerfil: (perfil: string) => boolean
@@ -139,6 +144,19 @@ const AuthProviderContent = ({ children }: AuthProviderProps) => {
     }
   }
 
+  const adotarSessao = async (
+    accessToken: string,
+  ): Promise<UsuarioAutenticado> => {
+    tokenService.setTokens(accessToken)
+    const dadosUsuario = decodificarJWT(accessToken)
+    const usuarioCompleto = await usuariosAPI.buscarUsuarioAtual()
+    dadosUsuario.uuid = usuarioCompleto.uuid
+    dadosUsuario.nomeCompleto = usuarioCompleto.nomeCompleto
+    tokenService.setDadosUsuario(dadosUsuario)
+    setUsuario(dadosUsuario)
+    return dadosUsuario
+  }
+
   const logout = async () => {
     setUsuario(null)
     tokenService.clearTokens()
@@ -149,6 +167,7 @@ const AuthProviderContent = ({ children }: AuthProviderProps) => {
   const value: AuthContextType = {
     usuario,
     login,
+    adotarSessao,
     logout,
     isLoading,
     temPerfil,

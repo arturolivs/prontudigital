@@ -1,7 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { autenticacaoAPI, tokenService } from '../../lib/auth.service'
+import { useRouter } from 'next/navigation'
+import { autenticacaoAPI } from '../../lib/auth.service'
+import { useAuth } from '@/contexts/AuthContext'
+import { PERFIS } from '@/tipos/autenticacao'
 import { usuariosAPI } from '../../lib/usuario.service'
 import { agendamentoAPI } from '../../lib/agendamento.service'
 import {
@@ -172,7 +175,15 @@ const ETAPAS = [
 /* ══════════════════════════════════════════════ */
 export default function AgendarPage() {
   const { exibirNotificacao } = useNotificacao()
+  const { usuario, adotarSessao } = useAuth()
+  const router = useRouter()
   const [etapa, setEtapa] = useState<Etapa>(1)
+
+  // Paciente que já está logado não precisa passar pela identificação.
+  const pacienteLogadoUuid =
+    usuario?.perfis.includes(PERFIS.PACIENTE) && usuario.uuid
+      ? usuario.uuid
+      : null
 
   /* dados do fluxo */
   const [profissional, setProfissional] = useState<ProfissionalPublico | null>(
@@ -289,9 +300,8 @@ export default function AgendarPage() {
         username: loginForm.username.trim(),
         senha: loginForm.senha,
       })
-      tokenService.setTokens(resp.accessToken, resp.refreshToken)
-      const usuarioAtual = await usuariosAPI.buscarUsuarioAtual()
-      setPacienteUuid(usuarioAtual.uuid)
+      const usuarioAtual = await adotarSessao(resp.accessToken)
+      setPacienteUuid(usuarioAtual.uuid ?? null)
       setEtapa(4)
     } catch (err: any) {
       exibirNotificacao(
@@ -312,9 +322,8 @@ export default function AgendarPage() {
         nomeCompleto: cadastroForm.nomeCompleto.trim(),
         telefone: cadastroForm.telefone.trim(),
       })
-      tokenService.setTokens(resp.accessToken, resp.refreshToken)
-      const usuarioAtual = await usuariosAPI.buscarUsuarioAtual()
-      setPacienteUuid(usuarioAtual.uuid)
+      const usuarioAtual = await adotarSessao(resp.accessToken)
+      setPacienteUuid(usuarioAtual.uuid ?? null)
       setEtapa(4)
     } catch (err: any) {
       exibirNotificacao(
@@ -361,26 +370,6 @@ export default function AgendarPage() {
     } finally {
       setCarregandoConfirmar(false)
     }
-  }
-
-  /* ── reiniciar ── */
-  const reiniciar = () => {
-    setProfissional(null)
-    setData(amanha())
-    setSlot(null)
-    setProcedimento(null)
-    setLocalAtendimento(null)
-    setPacienteAcamado(null)
-    setPacienteUuid(null)
-    setAgendamento(null)
-    setBloqueios([])
-    setHorariosTrabalho([])
-    setLoginForm({ username: '', senha: '' })
-    setCadastroForm({
-      nomeCompleto: '',
-      telefone: '',
-    })
-    setEtapa(1)
   }
 
   /* ── render ── */
@@ -679,7 +668,14 @@ export default function AgendarPage() {
                   !localAtendimento ||
                   pacienteAcamado === null
                 }
-                onClick={() => setEtapa(3)}
+                onClick={() => {
+                  if (pacienteLogadoUuid) {
+                    setPacienteUuid(pacienteLogadoUuid)
+                    setEtapa(4)
+                  } else {
+                    setEtapa(3)
+                  }
+                }}
               >
                 Continuar
                 <svg
@@ -1006,7 +1002,10 @@ export default function AgendarPage() {
             </div>
 
             <div className="card-rodape">
-              <button className="btn-voltar" onClick={() => setEtapa(3)}>
+              <button
+                className="btn-voltar"
+                onClick={() => setEtapa(pacienteLogadoUuid ? 2 : 3)}
+              >
                 <svg
                   width="14"
                   height="14"
@@ -1121,8 +1120,11 @@ export default function AgendarPage() {
                 </div>
               </div>
 
-              <button className="btn-novo-agendamento" onClick={reiniciar}>
-                Fazer outro agendamento
+              <button
+                className="btn-novo-agendamento"
+                onClick={() => router.push('/minha-agenda')}
+              >
+                Ver meus agendamentos
               </button>
             </div>
           </div>
