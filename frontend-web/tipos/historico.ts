@@ -8,6 +8,8 @@ export interface HistoricoItem {
   descricao: string | null
   referenciaUuid: string | null
   agendamentoUuid: string | null
+  /** Avaliação que origina o fluxo do item (a própria, ou a vinculada ao tratamento). */
+  avaliacaoUuid: string | null
 }
 
 export const ROTULO_TIPO: Record<TipoHistorico, string> = {
@@ -17,7 +19,7 @@ export const ROTULO_TIPO: Record<TipoHistorico, string> = {
   ANEXO: 'Anexo',
 }
 
-/** Sufixo de classe CSS por tipo (hist-marker-*, hist-badge-*). */
+/** Sufixo de classe CSS por tipo (hist-badge-*). */
 export const CLASSE_TIPO: Record<TipoHistorico, string> = {
   AGENDAMENTO: 'agendamento',
   EVOLUCAO: 'evolucao',
@@ -32,4 +34,11 @@ export const formatarDataHora = (dataString: string): string =>
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+  })
+
+export const formatarData = (dataString: string): string =>
+  new Date(dataString).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
   })
