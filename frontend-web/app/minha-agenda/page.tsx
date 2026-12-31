@@ -9,7 +9,13 @@ import {
   AlertTriangle,
   Calendar,
   AlertCircle,
+  Pill,
+  FileText,
+  CalendarPlus,
 } from 'lucide-react'
+import Link from 'next/link'
+import { usuariosAPI } from '@/lib/usuario.service'
+import { SecaoPrescricoes, SecaoAtestados } from './SecoesDocumentos'
 import { RotaProtegida } from '@/components/RotaProtegida'
 import { useAuth } from '@/contexts/AuthContext'
 import { agendamentoAPI } from '@/lib/agendamento.service'
@@ -21,6 +27,13 @@ import { ROTULO_LOCAL_ATENDIMENTO } from '@/tipos/LocalAtendimento'
 import './minha-agenda.css'
 
 type Aba = 'proximos' | 'historico'
+type Secao = 'agendamentos' | 'prescricoes' | 'atestados'
+
+const SECOES: { id: Secao; rotulo: string; icone: React.ElementType }[] = [
+  { id: 'agendamentos', rotulo: 'Agendamentos', icone: Calendar },
+  { id: 'prescricoes', rotulo: 'Prescrições', icone: Pill },
+  { id: 'atestados', rotulo: 'Atestados', icone: FileText },
+]
 
 const ROTULO_STATUS: Record<string, string> = {
   AGENDADO: 'Agendado',
@@ -197,6 +210,21 @@ export default function MinhaAgendaPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [aba, setAba] = useState<Aba>('proximos')
+  const [secao, setSecao] = useState<Secao>('agendamentos')
+  // A sessão restaurada só pelo JWT pode vir sem o uuid; busca no /me.
+  const [pacienteUuid, setPacienteUuid] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!usuario) return
+    if (usuario.uuid) {
+      setPacienteUuid(usuario.uuid)
+      return
+    }
+    usuariosAPI
+      .buscarUsuarioAtual()
+      .then(u => setPacienteUuid(u.uuid))
+      .catch(() => setPacienteUuid(null))
+  }, [usuario])
   const [confirmandoId, setConfirmandoId] = useState<number | null>(null)
 
   const handleConfirmar = useCallback(async (id: number) => {
@@ -266,7 +294,7 @@ export default function MinhaAgendaPage() {
         <div className="ma-page">
           <div className="ma-page-header">
             <div>
-              <h1 className="ma-titulo">Minha Agenda</h1>
+              <h1 className="ma-titulo">Minha área</h1>
               <p className="ma-subtitulo">
                 {new Date().toLocaleDateString('pt-BR', {
                   weekday: 'long',
@@ -276,154 +304,183 @@ export default function MinhaAgendaPage() {
                 })}
               </p>
             </div>
+            <Link href="/agendar" className="ma-btn-agendar">
+              <CalendarPlus size={16} strokeWidth={2} />
+              Agendar consulta
+            </Link>
           </div>
 
-          {!loading && !error && agendamentos.length > 0 && (
-            <div className="ma-resumo">
-              <ResumoCard
-                label="Total"
-                valor={resumo.total}
-                cor="var(--color-brand)"
-              />
-              <ResumoCard
-                label="Próximos"
-                valor={resumo.proximos}
-                cor="var(--color-warning)"
-              />
-              <ResumoCard
-                label="Realizados"
-                valor={resumo.realizados}
-                cor="var(--color-success)"
-              />
-              <ResumoCard
-                label="Cancelados"
-                valor={resumo.cancelados}
-                cor="var(--color-error-alt)"
-              />
-            </div>
-          )}
-
-          {!loading && !error && proximoAgendamento && (
-            <div className="ma-proximo-destaque">
-              <div className="ma-proximo-label">
-                <Calendar size={14} strokeWidth={2} />
-                Próximo agendamento
-              </div>
-              <div className="ma-proximo-info">
-                <div>
-                  <p className="ma-proximo-data">
-                    {formatarDataCompleta(proximoAgendamento.inicioEm)}
-                  </p>
-                  <p className="ma-proximo-hora">
-                    {formatarHora(proximoAgendamento.inicioEm)} –{' '}
-                    {formatarHora(proximoAgendamento.fimEm)}
-                    <span className="ma-proximo-duracao">
-                      {calcularDuracao(
-                        proximoAgendamento.inicioEm,
-                        proximoAgendamento.fimEm,
-                      )}
-                    </span>
-                  </p>
-                  <p className="ma-proximo-profissional">
-                    {proximoAgendamento.nomeProfissional}
-                  </p>
-                </div>
-                <div className="ma-proximo-tipo-grupo">
-                  <span
-                    className={`ma-proximo-tipo ${proximoAgendamento.tipo === 'AVALIACAO' ? 'ma-tipo-avaliacao' : 'ma-tipo-tratamento'}`}
-                  >
-                    {proximoAgendamento.tipo === 'AVALIACAO'
-                      ? 'Avaliação'
-                      : 'Tratamento'}
-                  </span>
-                  {nomeProcedimento(proximoAgendamento) && (
-                    <span className="ma-proximo-procedimento">
-                      {nomeProcedimento(proximoAgendamento)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="ma-abas">
-            <button
-              className={`ma-aba${aba === 'proximos' ? ' ma-aba-ativa' : ''}`}
-              onClick={() => setAba('proximos')}
-            >
-              Próximos
-              {proximos.length > 0 && (
-                <span className="ma-aba-badge">{proximos.length}</span>
-              )}
-            </button>
-            <button
-              className={`ma-aba${aba === 'historico' ? ' ma-aba-ativa' : ''}`}
-              onClick={() => setAba('historico')}
-            >
-              Histórico
-              {historico.length > 0 && (
-                <span className="ma-aba-badge">{historico.length}</span>
-              )}
-            </button>
-          </div>
-
-          {loading && (
-            <div className="ma-estado">
-              <div className="ma-spinner" />
-              <p>Carregando seus agendamentos...</p>
-            </div>
-          )}
-
-          {error && !loading && (
-            <div className="ma-estado ma-estado-erro">
-              <AlertCircle size={40} strokeWidth={1.5} />
-              <p>{error}</p>
-              <button className="ma-retry-btn" onClick={fetchAgendamentos}>
-                Tentar novamente
+          <nav className="ma-secoes" aria-label="Seções">
+            {SECOES.map(({ id, rotulo, icone: Icone }) => (
+              <button
+                key={id}
+                className={`ma-secao${secao === id ? ' ma-secao-ativa' : ''}`}
+                aria-pressed={secao === id}
+                onClick={() => setSecao(id)}
+              >
+                <Icone size={15} strokeWidth={2} />
+                {rotulo}
               </button>
-            </div>
+            ))}
+          </nav>
+
+          {secao === 'prescricoes' && (
+            <SecaoPrescricoes pacienteUuid={pacienteUuid} />
+          )}
+          {secao === 'atestados' && (
+            <SecaoAtestados pacienteUuid={pacienteUuid} />
           )}
 
-          {!loading && !error && (
-            <div className="ma-lista">
-              {aba === 'proximos' &&
-                (proximos.length === 0 ? (
-                  <div className="ma-estado">
-                    <Calendar
-                      size={48}
-                      strokeWidth={1}
-                      style={{ color: 'var(--color-neutral-300)' }}
-                    />
-                    <p>Nenhum agendamento próximo.</p>
-                  </div>
-                ) : (
-                  proximos.map((a, idx) => (
-                    <CardAgendamento
-                      key={a.id}
-                      agendamento={a}
-                      destaque={idx === 0}
-                      onConfirmar={handleConfirmar}
-                      confirmando={confirmandoId === a.id}
-                    />
-                  ))
-                ))}
+          {secao === 'agendamentos' && (
+            <>
+              {!loading && !error && agendamentos.length > 0 && (
+                <div className="ma-resumo">
+                  <ResumoCard
+                    label="Total"
+                    valor={resumo.total}
+                    cor="var(--color-brand)"
+                  />
+                  <ResumoCard
+                    label="Próximos"
+                    valor={resumo.proximos}
+                    cor="var(--color-warning)"
+                  />
+                  <ResumoCard
+                    label="Realizados"
+                    valor={resumo.realizados}
+                    cor="var(--color-success)"
+                  />
+                  <ResumoCard
+                    label="Cancelados"
+                    valor={resumo.cancelados}
+                    cor="var(--color-error-alt)"
+                  />
+                </div>
+              )}
 
-              {aba === 'historico' &&
-                (historico.length === 0 ? (
-                  <div className="ma-estado">
-                    <Clock
-                      size={48}
-                      strokeWidth={1}
-                      style={{ color: 'var(--color-neutral-300)' }}
-                    />
-                    <p>Nenhum agendamento no histórico.</p>
+              {!loading && !error && proximoAgendamento && (
+                <div className="ma-proximo-destaque">
+                  <div className="ma-proximo-label">
+                    <Calendar size={14} strokeWidth={2} />
+                    Próximo agendamento
                   </div>
-                ) : (
-                  historico.map(a => (
-                    <CardAgendamento key={a.id} agendamento={a} />
-                  ))
-                ))}
-            </div>
+                  <div className="ma-proximo-info">
+                    <div>
+                      <p className="ma-proximo-data">
+                        {formatarDataCompleta(proximoAgendamento.inicioEm)}
+                      </p>
+                      <p className="ma-proximo-hora">
+                        {formatarHora(proximoAgendamento.inicioEm)} –{' '}
+                        {formatarHora(proximoAgendamento.fimEm)}
+                        <span className="ma-proximo-duracao">
+                          {calcularDuracao(
+                            proximoAgendamento.inicioEm,
+                            proximoAgendamento.fimEm,
+                          )}
+                        </span>
+                      </p>
+                      <p className="ma-proximo-profissional">
+                        {proximoAgendamento.nomeProfissional}
+                      </p>
+                    </div>
+                    <div className="ma-proximo-tipo-grupo">
+                      <span
+                        className={`ma-proximo-tipo ${proximoAgendamento.tipo === 'AVALIACAO' ? 'ma-tipo-avaliacao' : 'ma-tipo-tratamento'}`}
+                      >
+                        {proximoAgendamento.tipo === 'AVALIACAO'
+                          ? 'Avaliação'
+                          : 'Tratamento'}
+                      </span>
+                      {nomeProcedimento(proximoAgendamento) && (
+                        <span className="ma-proximo-procedimento">
+                          {nomeProcedimento(proximoAgendamento)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="ma-abas">
+                <button
+                  className={`ma-aba${aba === 'proximos' ? ' ma-aba-ativa' : ''}`}
+                  onClick={() => setAba('proximos')}
+                >
+                  Próximos
+                  {proximos.length > 0 && (
+                    <span className="ma-aba-badge">{proximos.length}</span>
+                  )}
+                </button>
+                <button
+                  className={`ma-aba${aba === 'historico' ? ' ma-aba-ativa' : ''}`}
+                  onClick={() => setAba('historico')}
+                >
+                  Histórico
+                  {historico.length > 0 && (
+                    <span className="ma-aba-badge">{historico.length}</span>
+                  )}
+                </button>
+              </div>
+
+              {loading && (
+                <div className="ma-estado">
+                  <div className="ma-spinner" />
+                  <p>Carregando seus agendamentos...</p>
+                </div>
+              )}
+
+              {error && !loading && (
+                <div className="ma-estado ma-estado-erro">
+                  <AlertCircle size={40} strokeWidth={1.5} />
+                  <p>{error}</p>
+                  <button className="ma-retry-btn" onClick={fetchAgendamentos}>
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
+
+              {!loading && !error && (
+                <div className="ma-lista">
+                  {aba === 'proximos' &&
+                    (proximos.length === 0 ? (
+                      <div className="ma-estado">
+                        <Calendar
+                          size={48}
+                          strokeWidth={1}
+                          style={{ color: 'var(--color-neutral-300)' }}
+                        />
+                        <p>Nenhum agendamento próximo.</p>
+                      </div>
+                    ) : (
+                      proximos.map((a, idx) => (
+                        <CardAgendamento
+                          key={a.id}
+                          agendamento={a}
+                          destaque={idx === 0}
+                          onConfirmar={handleConfirmar}
+                          confirmando={confirmandoId === a.id}
+                        />
+                      ))
+                    ))}
+
+                  {aba === 'historico' &&
+                    (historico.length === 0 ? (
+                      <div className="ma-estado">
+                        <Clock
+                          size={48}
+                          strokeWidth={1}
+                          style={{ color: 'var(--color-neutral-300)' }}
+                        />
+                        <p>Nenhum agendamento no histórico.</p>
+                      </div>
+                    ) : (
+                      historico.map(a => (
+                        <CardAgendamento key={a.id} agendamento={a} />
+                      ))
+                    ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </RotaProtegida>
