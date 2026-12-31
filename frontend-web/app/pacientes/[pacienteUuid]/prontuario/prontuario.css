@@ -112,7 +112,24 @@
 /* ==========================================================================
    Historico clinico / timeline (RF18)
    ========================================================================== */
+.hist-legenda {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  margin: 0 0 0.9rem;
+  max-width: 60rem;
+}
+
+/* Cores dos fluxos de atendimento (avaliação → tratamentos). */
+.hist-cor-1 { --hist-cor: #2b6cb0; --hist-cor-bg: #e3ecf8; }
+.hist-cor-2 { --hist-cor: #0f8a6a; --hist-cor-bg: #d9f3ea; }
+.hist-cor-3 { --hist-cor: #7c3aed; --hist-cor-bg: #ede5fd; }
+.hist-cor-4 { --hist-cor: #c2620a; --hist-cor-bg: #fbeadb; }
+.hist-cor-5 { --hist-cor: #c0266d; --hist-cor-bg: #fbe3ee; }
+.hist-cor-6 { --hist-cor: #0e7490; --hist-cor-bg: #d8f0f6; }
+
 .hist-timeline {
+  --hist-col-w: 16px;   /* espelha LARGURA_COLUNA em AbaHistorico.tsx */
+  --hist-no-y: 23px;    /* altura do marcador: alinhado à etiqueta do card */
   list-style: none;
   margin: 0;
   padding: 0;
@@ -121,43 +138,76 @@
 .hist-item {
   position: relative;
   display: block;
-  padding: 0 0 1rem 1.75rem;
+  padding: 0 0 1rem calc(var(--hist-grafo-w, 16px) + 0.6rem);
+  transition: opacity 0.15s ease;
 }
-/* Linha vertical que conecta os marcadores */
-.hist-item::before {
-  content: '';
-  position: absolute;
-  left: 0.3rem;
-  top: 0.35rem;
-  bottom: -0.35rem;
-  width: 2px;
-  background: var(--color-border-light);
-}
-.hist-item:last-child::before {
-  display: none;
+.hist-item-esmaecido {
+  opacity: 0.35;
 }
 
-.hist-marker {
+/* Grafo estilo "árvore do git": ocupa toda a altura da linha (com o espaço
+   entre cards), para que os ramos fiquem contínuos de uma linha à outra. */
+.hist-grafo {
   position: absolute;
   left: 0;
-  top: 0.3rem;
+  top: 0;
+  bottom: 0;
+  width: var(--hist-grafo-w, 16px);
+  pointer-events: none;
+}
+
+.hist-ramo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--hist-col) * var(--hist-col-w) + var(--hist-col-w) / 2 - 1px);
+  width: 2px;
+  background: var(--hist-cor);
+}
+.hist-ramo-tronco {
+  background: var(--color-border-light);
+}
+.hist-ramo-inicio {
+  top: var(--hist-no-y);
+}
+.hist-ramo-fim {
+  bottom: auto;
+  height: var(--hist-no-y);
+}
+
+/* Na avaliação o ramo "nasce" do tronco: ligação horizontal até a coluna. */
+.hist-ramo-ligacao {
+  position: absolute;
+  left: calc(var(--hist-col-w) / 2);
+  width: calc(var(--hist-col) * var(--hist-col-w));
+  top: calc(var(--hist-no-y) - 1px);
+  height: 2px;
+  background: var(--hist-cor);
+}
+
+.hist-no {
+  position: absolute;
+  top: var(--hist-no-y);
+  left: calc(var(--hist-col) * var(--hist-col-w) + var(--hist-col-w) / 2);
   width: 0.7rem;
   height: 0.7rem;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
+  background: var(--hist-cor);
   border: 2px solid var(--color-white);
+  box-shadow: 0 0 0 1px var(--hist-cor);
+}
+.hist-no-tronco {
+  background: var(--color-text-muted);
   box-shadow: 0 0 0 1px var(--color-border-light);
 }
-.hist-marker-agendamento {
-  background: var(--color-brand);
-}
-.hist-marker-evolucao {
-  background: var(--color-success-text);
-}
-.hist-marker-prescricao {
-  background: var(--color-brand-light);
-}
-.hist-marker-anexo {
-  background: var(--color-text-muted);
+/* A avaliação (raiz do fluxo) é um anel maior, para se destacar. */
+.hist-no-raiz {
+  width: 0.95rem;
+  height: 0.95rem;
+  background: var(--color-white);
+  border: 3px solid var(--hist-cor);
+  box-shadow: none;
 }
 
 .hist-card {
@@ -168,12 +218,60 @@
   box-shadow: 0 1px 2px rgba(var(--color-shadow-rgb), 0.04);
 }
 
+/* Card vinculado a um fluxo: borda esquerda na cor do ramo. */
+.hist-card-fluxo {
+  border-left: 4px solid var(--hist-cor);
+}
+.hist-card-raiz {
+  background: linear-gradient(90deg, var(--hist-cor-bg), var(--color-white) 45%);
+}
+
 .hist-card-topo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.35rem;
+}
+
+.hist-etiquetas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+/* Etiqueta "Avaliação de dd/mm/aaaa": deixa explícito o vínculo do item. */
+.hist-vinculo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--hist-cor);
+  background: var(--hist-cor-bg);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.12rem 0.55rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hist-vinculo:hover,
+.hist-vinculo:focus-visible {
+  border-color: var(--hist-cor);
+  outline: none;
+}
+.hist-vinculo[aria-pressed='true'] {
+  color: var(--color-white);
+  background: var(--hist-cor);
+}
+.hist-vinculo-ponto {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .hist-badge {

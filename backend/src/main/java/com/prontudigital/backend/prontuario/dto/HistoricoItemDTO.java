@@ -30,5 +30,9 @@ public record HistoricoItemDTO(
         UUID referenciaUuid,
 
         @Schema(description = "UUID do agendamento associado, quando houver")
-        UUID agendamentoUuid
+        UUID agendamentoUuid,
+
+        @Schema(description = "UUID da avaliacao que origina o fluxo de atendimento do item "
+                + "(a propria avaliacao, ou a avaliacao a que o tratamento esta vinculado), quando houver")
+        UUID avaliacaoUuid
 ) {}

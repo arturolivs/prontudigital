@@ -29,6 +29,158 @@
   text-transform: capitalize;
 }
 
+.ma-btn-agendar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.ma-btn-agendar:hover { background: var(--color-brand-hover); }
+
+/* ===== SEÇÕES (agendamentos / prescrições / atestados) ===== */
+
+.ma-secoes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-bg-alt);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.ma-secao {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.ma-secao:hover:not(.ma-secao-ativa) { color: var(--color-brand); }
+.ma-secao-ativa {
+  background: var(--color-white);
+  color: var(--color-brand);
+  box-shadow: 0 1px 3px rgba(var(--color-brand-rgb), 0.15);
+}
+
+/* ===== PRESCRIÇÕES / ATESTADOS ===== */
+
+.ma-doc {
+  background: var(--color-white);
+  border: 1px solid var(--color-border-brand);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(var(--color-brand-rgb), 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ma-doc-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ma-doc-tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--color-brand-dark);
+  background: var(--color-bg-alt);
+}
+.ma-doc-tipo-atestado {
+  color: var(--color-success-text);
+  background: var(--color-success-bg);
+}
+
+.ma-doc-data { font-size: 0.8rem; color: var(--color-text-muted); white-space: nowrap; }
+
+.ma-doc-titulo {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--color-text-heading);
+  margin: 0;
+}
+
+.ma-doc-campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.ma-doc-campos:empty { display: none; }
+
+.ma-doc-campo { display: flex; flex-direction: column; gap: 1px; }
+.ma-doc-campo-rotulo { font-size: 0.72rem; color: var(--color-text-muted); }
+.ma-doc-campo-valor { font-size: 0.88rem; color: var(--color-text-body); }
+
+.ma-doc-obs {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-body);
+  background: var(--color-bg-surface);
+  border-radius: 8px;
+  padding: 8px 10px;
+  white-space: pre-line;
+}
+
+.ma-doc-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--color-border-brand);
+  padding-top: 10px;
+  margin-top: 2px;
+}
+
+.ma-doc-autor { font-size: 0.8rem; color: var(--color-text-secondary); }
+
+.ma-doc-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--color-border-control);
+  background: var(--color-white);
+  color: var(--color-brand);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ma-doc-pdf:hover:not(:disabled) { border-color: var(--color-brand); }
+.ma-doc-pdf:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 560px) {
+  .ma-page-header { flex-direction: column; gap: 12px; }
+  .ma-secao { padding: 8px 10px; font-size: 0.82rem; }
+}
+
 /* ===== CARDS DE RESUMO ===== */
 
 .ma-resumo {
